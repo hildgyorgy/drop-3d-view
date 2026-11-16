@@ -67,6 +67,19 @@ Toggle **TAPE MEASURE** in the red **i** panel, then drag each black endpoint on
 
 The first version provides one measurement, without edge/vertex snapping. Accuracy depends on the GLB's scale and endpoint placement. Switching the tool off preserves the current measurement; opening another model or switching renderers clears it. Measurements are a viewer overlay, are not saved into exported GLBs, and are unavailable in embedded viewers.
 
+### Debug WebGPU architectural glass
+
+With `?rendererDebug=1`, select WEBGPU and start PATH TRACER. **ARCH GLASS · OFF / ON**
+appears below it, initially off. Switching it restarts accumulation. It bypasses
+exporter-selected clear window meshes for direct-light shadow rays; it is an
+architectural lighting approximation, not refracted or tinted shadow transport.
+Only meshes entirely using explicit `archicad.clearGlassOverride` physical glass
+qualify. Mixed opaque/glass meshes and unmarked glass are left alone. The toggle
+is disabled when no eligible mesh exists. IOR, thickness and all material values
+stay authored; the temporary object flag is restored after the tracer captures it.
+It is not saved into GLB/render packages or browser preferences. The regular
+WebGL path tracer and Cycles output do not use this debug experiment.
+
 ### Dormant GLASS LIGHT experiment
 
 The PATH TRACER contains an off-by-default, currently hidden experiment for brightening dark interiors. It makes only the Archicad exporter's explicitly selected Clear Glass materials (`extras.archicad.clearGlassOverride: true`, with physical transmission) emit neutral light; legacy transparent materials and cutouts do not emit. It can improve an interior view when the windows are outside the frame, but visible windows become glowing white panes and convergence can be noisy. The imported GLB and ORIGINAL mode are never changed. To try it again, set `GLASS_LIGHT_EXPERIMENT_ENABLED` to `true` in `js/view/photo1.js`; the GLASS LIGHT button under PATH TRACER will reappear. The experiment remains isolated in `js/view/photo1.js` and `js/model/material-policy.js`, with its dormant button styling in `index.html`, `css/style.css`, `css/adaptive-contrast.css`, and `js/ui/adaptive-contrast.js`.

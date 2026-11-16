@@ -1,6 +1,7 @@
 // Adapter for the full viewer's PATH TRACER control on the WebGPU branch.
 import * as THREE from "three";
 import { WebGPUPathTracer } from "three-gpu-pathtracer/src/webgpu/WebGPUPathTracer.js";
+import { countArchitecturalGlassMeshes, withArchitecturalGlass } from "../js/view/architectural-glass.js";
 import { State } from "../js/core/state.js";
 import { scene, renderer, hemi, sun, getWebGpuPreviewEnvironment, syncWebGpuEnvironmentToSun } from "../js/core/scene.js";
 import { photo1Button, perspectiveButton, axonButton, orthoButton,
@@ -17,6 +18,10 @@ let environmentUrl = null;
 const pageBackground = getComputedStyle(document.documentElement)
   .getPropertyValue("--bg").trim() || "#efefed";
 const photoBackground = new THREE.Color(pageBackground);
+const architecturalGlassButton = document.querySelector("#architecturalGlassButton");
+const architecturalGlassDebug = new URLSearchParams(location.search).get("rendererDebug") === "1";
+let architecturalGlassEnabled = false;
+let sampleGeneration = 0;
 let tracer = null;
 let environment = null;
 let sourceSun = null;
@@ -38,10 +43,44 @@ const cameraButtons = () => [
   perspectiveButton, axonButton, orthoButton, cameraFov, showAllButton
 ].filter(Boolean);
 
+function resetSampleCounts() {
+  samples = 0;
+  lastCount = 0;
+  ++sampleGeneration;
+}
+
+function captureTracerScene(capture) {
+  return withArchitecturalGlass(State.model,
+    architecturalGlassDebug && architecturalGlassEnabled, capture);
+}
+
+function updateTracerMaterials() {
+  captureTracerScene(() => {
+    // In 0.0.28 object shadow visibility is captured by updateTransforms,
+    // not updateMaterials. Refresh both under the temporary override.
+    tracer.updateTransforms();
+    tracer.updateMaterials();
+  });
+}
+
+function updateArchitecturalGlassButton() {
+  if (!architecturalGlassButton) return;
+  architecturalGlassButton.hidden = !architecturalGlassDebug || !State.pathTracerActive;
+  const count = countArchitecturalGlassMeshes(State.model);
+  architecturalGlassButton.disabled = !tracer || preparing || !count;
+  architecturalGlassButton.textContent = `ARCH GLASS · ${architecturalGlassEnabled ? "ON" : "OFF"}`;
+  architecturalGlassButton.classList.toggle("active", architecturalGlassEnabled);
+  architecturalGlassButton.setAttribute("aria-pressed", String(architecturalGlassEnabled));
+  architecturalGlassButton.title = count
+    ? "Experimental: bypass clear window glass for direct-light shadow rays; optical light loss is ignored"
+    : "No exporter-selected clear-glass meshes in this model";
+}
+
 function setButton() {
   photo1Button.textContent = !State.pathTracerActive ? "PATH TRACER" : paused ? "RESUME" : "PAUSE";
   photo1Button.classList.toggle("active", State.pathTracerActive);
   photo1Button.setAttribute("aria-pressed", String(State.pathTracerActive));
+  updateArchitecturalGlassButton();
 }
 
 function lockCamera(locked) {
@@ -150,9 +189,9 @@ async function activate() {
     setStatus("PATH TRACER · preparing scene…");
     await new Promise(resolve => requestAnimationFrame(resolve));
     if (token !== activation) { next.dispose(); return; }
-    next.setScene(scene, State.camera);
+    captureTracerScene(() => next.setScene(scene, State.camera));
     tracer = next;
-    samples = 0;
+    resetSampleCounts();
     dirty = false;
     setStatus("PATH TRACER · refining image…");
   } catch (error) {
@@ -164,6 +203,7 @@ async function activate() {
     if (token === activation) {
       preparing = false;
       photo1Button.removeAttribute("aria-busy");
+      updateArchitecturalGlassButton();
     }
   }
 }
@@ -185,7 +225,7 @@ export function deactivatePhoto1({ restoreStatus = true } = {}) {
   tracer = null;
   preparing = false;
   paused = false;
-  samples = 0;
+  resetSampleCounts();
   photo1Button.removeAttribute("aria-busy");
   restorePreview();
   lockCamera(false);
@@ -231,15 +271,19 @@ export function renderPhoto1() {
   // for the HDRI. Rendering that half-prepared scene can leave WebGPU's
   // directional ShadowNode without a depth texture for one frame.
   if (!tracer || preparing) return true;
-  if (dirty) { tracer.setScene(scene, State.camera); dirty = false; samples = 0; }
+  if (dirty) {
+    captureTracerScene(() => tracer.setScene(scene, State.camera));
+    dirty = false; resetSampleCounts();
+  }
   if (!paused) tracer.renderSample();
   const now = performance.now();
   if (!countPending && now - lastCount > 1200) {
     lastCount = now;
     countPending = true;
     const measuredTracer = tracer;
+    const measuredGeneration = sampleGeneration;
     measuredTracer.getSampleCountsAsync().then(counts => {
-      if (tracer === measuredTracer) samples = counts.avg;
+      if (tracer === measuredTracer && measuredGeneration === sampleGeneration) samples = counts.avg;
     }).catch(error => console.warn("Sample count unavailable", error))
       .finally(() => { countPending = false; });
   }
@@ -249,7 +293,28 @@ export function renderPhoto1() {
 sunAngle?.addEventListener("input", () => { if (tracer) rotateEnvironment(); });
 sunHeight?.addEventListener("input", () => { if (tracer) rotateEnvironment(); });
 transparency?.addEventListener("input", () => {
-  if (tracer) queueMicrotask(() => tracer?.updateMaterials());
+  if (tracer) queueMicrotask(() => {
+    if (!tracer) return;
+    updateTracerMaterials();
+    resetSampleCounts();
+  });
+});
+architecturalGlassButton?.addEventListener("click", () => {
+  if (!architecturalGlassDebug || !tracer || preparing || !countArchitecturalGlassMeshes(State.model)) return;
+  const previous = architecturalGlassEnabled;
+  architecturalGlassEnabled = !previous;
+  try {
+    updateTracerMaterials();
+    resetSampleCounts();
+    paused = false;
+    tracer.pause = false;
+    setButton();
+    setStatus("PATH TRACER · refining image…");
+  } catch (error) {
+    architecturalGlassEnabled = previous;
+    deactivatePhoto1({ restoreStatus: false });
+    setStatus(`ARCH GLASS COULD NOT UPDATE: ${error.message}`);
+  }
 });
 updatePhoto1Availability();
 setButton();

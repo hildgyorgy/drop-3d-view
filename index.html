@@ -31,7 +31,7 @@
         document.documentElement.classList.add("safari-contrast-fallback");
       }
     </script>
-    <link rel="stylesheet" href="css/style.css?v=render-controls-1" />
+    <link rel="stylesheet" href="css/style.css?v=architectural-glass-1" />
     <!-- Adaptive overlay labels; remove this link to disable (see README). -->
     <link rel="stylesheet" href="css/adaptive-contrast.css?v=glass-light-test" />
     <script type="importmap">
@@ -169,6 +169,10 @@
             <button class="photo-save-button" id="photoSaveButton" type="button"
               title="Save the current path-traced image without the controls" hidden>
               SAVE IMAGE
+            </button>
+            <button class="glass-light-button" id="architecturalGlassButton" type="button"
+              aria-label="Architectural glass" aria-pressed="false" hidden>
+              ARCH GLASS · OFF
             </button>
             <!-- Hidden by GLASS_LIGHT_EXPERIMENT_ENABLED in js/view/photo1.js. -->
             <button
@@ -500,8 +504,8 @@
       // two-port development comparison still imports source modules instead.
       if (!["8001", "8002"].includes(location.port)) {
         window.__DROP_VIEW_RENDERER_PACKAGES__ = {
-          webgpu: "renderers/webgpu/main.js?v=render-controls-1",
-          webgl: "renderers/webgl/main.js?v=render-controls-1"
+          webgpu: "renderers/webgpu/main.js?v=architectural-glass-1",
+          webgl: "renderers/webgl/main.js?v=architectural-glass-1"
         };
       }
     </script>
@@ -580,6 +584,6 @@
         </section>
       </div>
     </dialog>
-    <script type="module" src="js/core/renderer-bootstrap.js?v=pathtracer-28-1"></script>
+    <script type="module" src="js/core/renderer-bootstrap.js?v=architectural-glass-1"></script>
   </body>
 </html>

@@ -2,6 +2,15 @@
 
 Állapot: **2026-11-01**. Publikus appverzió: **2.0** (`package.json`: `2.0.0`). A kód és a tesztek az elsődleges források; a felhasználói működés részletei a [README](README.md)-ben vannak. Ez az átadó a következő gépen/fejlesztői chatben történő folytatáshoz készült.
 
+## WebGPU ARCH GLASS debug próba (2026-11-16)
+
+- A `?rendererDebug=1` WebGPU PATH TRACER alatt külön **ARCH GLASS · OFF / ON** kapcsoló jelenik meg, alapból OFF; kapcsoláskor a mintaszám nullázódik. Nincs localStorage-mentés, normál WebGL alatt rejtett.
+- Csak teljes egészében exporterrel kijelölt (`archicad.clearGlassOverride`) fizikai clear-glass anyagú mesh-ek kapnak ideiglenesen `visibleToShadowRays = false` értéket. Vegyes opaque/glass mesh kimarad. A tracer adatátvétele után a scene eredeti property-je/descriptora visszaáll, kivételnél is. IOR/thickness/szín nem változik; GLB, backend-handoff és Cycles-csomag nem tartalmazza a próba felülbírálását.
+- A pull utáni aktuális függőség **three-gpu-pathtracer 0.0.28** (a korábbi r187 Git-pin helyett); a helyi node_modules a lockfile alapján szinkronizálva. Ebben a változatban a shadow-láthatóságot az **updateTransforms**, nem az updateMaterials írja; kapcsoláskor mindkettő a temporary override-on belül fut. A setScene/dirty újraépítés is ugyanazt a szabályt használja.
+- Ez az üveg shadow-ray kihagyása, nem fizikai fényátvezetés; tiszta ablakoknál világosabb/gyorsabban konvergáló beltér várható, de optikai fényveszteség és színezés nélkül. A WebGL-lel való minőségi egyezés nincs igazolva.
+- Ellenőrzés: **163 unit teszt sikeres**, mindkét publikus bundle újraépítve. Debug WebGPU alatt OFF/ON váltás nullázta a számlálót és újra mintákat termelt; önálló 800 × 600-as tesztablakban ON mellett 48 sample-ig ellenőrizve. A normál WebGL-próba 196 sample-ig jutott, a kapcsoló rejtett maradt. A párhuzamos nagyobb WebGL/WebGPU próba közben egy Metal `Impacting Interactivity` device-lost hiba előjött, az app handoff után visszaállította a modellt; hosszú futású WebGPU-stabilitást és WebGL-képminőségi egyezést ez a kör nem igazol.
+- Új modul/teszt: `js/view/architectural-glass.js`, `test/architectural-glass.test.js`. A WebGPU adapter `webgpu-lab/full-photo.js`. Cache-jelölés: `architectural-glass-1`.
+
 ## Safari renderküldés ütemezése (2026-11-12)
 
 Élő Safariban a nagy csomag küldése `native_unavailable` hibával elakadt,
