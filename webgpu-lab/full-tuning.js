@@ -1,21 +1,21 @@
 // WebGPU preview defaults. The debug panel can override them locally.
 export const DEFAULT_WEBGPU_TUNING = Object.freeze({
-  exposure: 1.12,
+  exposure: 1,
   brightness: 1,
-  contrast: 1,
+  contrast: 1.1,
   saturation: 1,
   whiteSurface: 0.9,
   whiteGlassTransparency: 85,
   bwGlassTransparency: 96,
   skyFill: 1,
   groundBounce: 0.9,
-  sunStrength: 3.3,
+  sunStrength: 3,
   backdrop: 2
 });
 
 // Start this calibration from its baked defaults, even in browsers that saved
 // values during the previous experiment.
-const STORAGE_KEY = "drop-view-webgpu-tuning-v2";
+const STORAGE_KEY = "drop-view-webgpu-tuning-v3";
 const controls = [
   ["exposure", "EXPOSURE", 0.4, 2, 0.01],
   ["brightness", "SCREEN BRIGHTNESS", 0.6, 1.5, 0.01],
