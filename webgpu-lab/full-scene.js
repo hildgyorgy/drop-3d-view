@@ -24,7 +24,12 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = DEFAULT_WEBGPU_TUNING.exposure;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-document.body.appendChild(renderer.domElement);
+// The adaptive UI deliberately has no stacking context after loading a model.
+// CSS image tuning gives the canvas one, so mount it before the UI to keep
+// labels and controls above the filtered image without isolating their blend.
+const viewerUI = document.querySelector("#viewerUI");
+if (viewerUI) viewerUI.before(renderer.domElement);
+else document.body.appendChild(renderer.domElement);
 
 export const perspectiveCamera = new THREE.PerspectiveCamera(
   42,

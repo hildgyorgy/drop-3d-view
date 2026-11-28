@@ -2,6 +2,16 @@
 
 Állapot: **2026-11-01**. Publikus appverzió: **2.0** (`package.json`: `2.0.0`). A kód és a tesztek az elsődleges források; a felhasználói működés részletei a [README](README.md)-ben vannak. Ez az átadó a következő gépen/fejlesztői chatben történő folytatáshoz készült.
 
+## WebGPU tuning és UI rétegsorrend (2026-11-28)
+
+A kontraszt 1.1-re állítása CSS filtert aktivál a WebGPU canvason. Ez külön
+stacking contextet hoz létre, miközben modellbetöltés után az adaptív UI
+z-indexe auto: a body végére tett canvas így eltakarta a kezelőket.
+A WebGPU canvas most induláskor a `#viewerUI` elé kerül, a rendercsomagok
+képkivágásánál már használt sorrenddel egyezően. A tuningértékek és az adaptív
+kontraszt működése megmaradnak. A WebGPU smoke modellbetöltés után a FILE
+gombbal valódi panelnyitást is ellenőriz, még a path tracer indítása előtt.
+
 ## WebGPU ARCH GLASS debug próba (2026-11-16)
 
 - A `?rendererDebug=1` WebGPU PATH TRACER alatt külön **ARCH GLASS · OFF / ON** kapcsoló jelenik meg, alapból OFF; kapcsoláskor a mintaszám nullázódik. Nincs localStorage-mentés, normál WebGL alatt rejtett.

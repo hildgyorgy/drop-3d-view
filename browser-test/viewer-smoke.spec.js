@@ -223,6 +223,11 @@ test("normal view uses WebGL and a fresh debug view selects WebGPU", async ({ pa
     await page.setInputFiles("#fileInput", modelPath);
     await expect(page.locator("#photo1Button")).toBeEnabled();
     await expectVisibleCanvas(page);
+    // Non-neutral tuning creates a canvas stacking context. Controls must
+    // remain above it after the start screen releases the adaptive UI's z-index.
+    await page.locator("#openAgain").click();
+    await expect(page.locator("#filePanel")).toBeVisible();
+    await page.locator("#filePanel [data-close]").click();
     await page.locator("#photo1Button").click();
     await expect(page.locator("#performanceStats")).toHaveText(/SAMPLES • [1-9][0-9]*/, { timeout: 60_000 });
     await page.locator("#photo1Button").click();
