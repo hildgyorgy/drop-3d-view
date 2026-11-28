@@ -50,10 +50,23 @@ export function bindFilePanel({ openPackage }) {
   });
   selectTab("import");
 
+  function positionFilePanel() {
+    if (!dialog.open) return;
+    const anchor = entry.getBoundingClientRect();
+    const margin = 12;
+    const top = anchor.bottom + 12;
+    const width = dialog.getBoundingClientRect().width;
+    dialog.style.left = `${Math.max(margin, Math.min(anchor.left, window.innerWidth - width - margin))}px`;
+    dialog.style.top = `${top}px`;
+    dialog.style.maxHeight = `${Math.max(0, window.innerHeight - top - margin)}px`;
+  }
+
   entry.addEventListener("click", () => {
     renderDialog.close();
     if (!dialog.open) dialog.show();
+    positionFilePanel();
   });
+  window.addEventListener("resize", positionFilePanel);
   renderEntry.hidden = false;
   renderEntry.addEventListener("click", () => {
     dialog.close();
