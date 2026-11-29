@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { WebGPURenderer } from "three/webgpu";
 import { DEFAULT_WEBGPU_TUNING } from "./full-tuning.js";
+import { installShadowStrength } from "./full-shadow-strength.js";
 import { getSafeViewportSize } from "../js/view/viewport-size.js";
 
 import { getEnvironmentSource } from "../js/core/environment-source.js";
@@ -45,6 +46,7 @@ export const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, DEFAULT_HEMI_I
 scene.add(hemi);
 
 export const sun = new THREE.DirectionalLight(0xffffff, DEFAULT_WEBGPU_TUNING.sunStrength);
+export const shadowStrength = installShadowStrength(renderer, sun);
 sun.castShadow = true;
 sun.shadow.mapSize.set(8192, 8192);
 sun.shadow.bias = -0.0001;

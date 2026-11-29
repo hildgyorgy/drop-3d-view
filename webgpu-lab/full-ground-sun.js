@@ -8,7 +8,7 @@
 
 import * as THREE from "three";
 import { State } from "../js/core/state.js";
-import { scene, sun, syncWebGpuEnvironmentToSun } from "../js/core/scene.js";
+import { scene, sun, shadowStrength, syncWebGpuEnvironmentToSun } from "../js/core/scene.js";
 import { invalidateShadow } from "../js/core/shadow-update.js";
 import { sunAngle, sunHeight, shadowToggle } from "../js/core/dom.js";
 import { renaissanceMaterial } from "../js/model/materials.js";
@@ -138,7 +138,7 @@ shadowToggle.addEventListener("change", () => {
   // after compilation can leave a stale ShadowNode without a depth texture.
   // Keep the shadow texture and shader pipeline alive across WIRE / B&W
   // transitions. Only its contribution changes at runtime.
-  sun.shadow.intensity = shadowToggle.checked ? 1 : 0;
+  shadowStrength.setEnabled(shadowToggle.checked);
 
   if (State.ground) State.ground.visible = shadowToggle.checked;
   if (shadowToggle.checked) invalidateSunShadow();

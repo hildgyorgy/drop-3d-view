@@ -2,6 +2,28 @@
 
 Állapot: **2026-11-01**. Publikus appverzió: **2.0** (`package.json`: `2.0.0`). A kód és a tesztek az elsődleges források; a felhasználói működés részletei a [README](README.md)-ben vannak. Ez az átadó a következő gépen/fejlesztői chatben történő folytatáshoz készült.
 
+## Közös WebGPU vetettárnyék-erősség (2026-11-29)
+
+A tuning korábbi, csak a háttértalajra ható GROUND SHADOW csúszkáját a
+SHADOW STRENGTH váltja: 0–200%, alapból 100% (az eddigi kép). JSON-kulcs:
+`shadowStrength`. 0–100% a nap natív shadow intensity értékét vezérli; fölötte
+az eredeti sun ShadowNode maszkja alapján csak az árnyékos modellpixelek
+kapnak kiegészítő művészi sötétítést. Az alaplap árnyékfogójának fedettsége is
+nő, de nincs új shadow map/pass, és a nap, HDRI vagy hemisphere erőssége nem
+változik. A bináris B&W anyag képét a kiegészítő RGB-sötétítés
+nem módosítja; a fekete árnyék már eleve maximális.
+
+`full-shadow-strength.js` a WebGPU renderer context hookjait használja; a
+lighting lazán épül fel, ezért az árnyékmaszkot a getOutput-ban késleltetett
+TSL Fn olvassa ki. A SHADOW kapcsoló és WIRE-váltás megőrzi a kiválasztott
+erősséget. A WebGL és a path tracer nincs módosítva; GLB/Cycles exportba nem
+írunk megjelenítési shader-felülbírálást.
+
+Élő WebKit/WebGPU képpixel-ellenőrzés: 100→200% a ház árnyékos részeit
+sötétítette, a háttér pixelei nem változtak. SHADOW OFF/ON után a 150%-os
+modellrégió pontosan visszaállt. Nézetváltás, SAVE/RESET és változatlan
+nap-erősség ellenőrizve; 163 unit és 7 böngészős smoke teszt sikeres.
+
 ## WebGPU tuning és UI rétegsorrend (2026-11-28)
 
 A kontraszt 1.1-re állítása CSS filtert aktivál a WebGPU canvason. Ez külön

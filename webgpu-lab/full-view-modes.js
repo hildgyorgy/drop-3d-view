@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { State } from "../js/core/state.js";
-import { scene, renderer, hemi, sun, DEFAULT_HEMI_INTENSITY, neutralBackground } from "../js/core/scene.js";
+import { scene, renderer, hemi, sun, shadowStrength, DEFAULT_HEMI_INTENSITY, neutralBackground } from "../js/core/scene.js";
 import { forEachMesh } from "../js/core/model-utils.js";
 import {
   lightSection,
@@ -54,8 +54,11 @@ function applyPreviewTuning() {
     ? "none"
     : `brightness(${settings.brightness}) contrast(${settings.contrast}) saturate(${settings.saturation})`;
   sun.intensity = settings.sunStrength;
-  if (State.ground && State.currentMode !== "renaissance")
-    State.ground.material.opacity = settings.groundShadowOpacity;
+  shadowStrength.setStrength(settings.shadowStrength);
+  if (State.ground)
+    State.ground.material.opacity = shadowStrength.groundOpacity(
+      State.currentMode === "renaissance" ? 1 : WEBGPU_GROUND_SHADOW_OPACITY
+    );
   neutralBackground.set(0xefefed).multiplyScalar(settings.backdrop);
   updateBlackBackground();
   const whiteStudy = State.currentMode === "white" || State.currentMode === "hidden";
