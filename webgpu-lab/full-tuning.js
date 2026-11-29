@@ -9,6 +9,7 @@ export const DEFAULT_WEBGPU_TUNING = Object.freeze({
   bwGlassTransparency: 96,
   skyFill: 1,
   groundBounce: 0.9,
+  groundShadowOpacity: 0.65,
   sunStrength: 3,
   backdrop: 2
 });
@@ -26,13 +27,15 @@ const controls = [
   ["bwGlassTransparency", "B&W GLASS TRANSPARENCY", 0, 100, 1],
   ["skyFill", "SKY FILL", 0, 2.5, 0.01],
   ["groundBounce", "GROUND BOUNCE", 0, 2, 0.01],
+  ["groundShadowOpacity", "GROUND SHADOW", 0, 1, 0.01],
   ["sunStrength", "SUN STRENGTH", 0, 6, 0.01],
   ["backdrop", "BACKDROP", 1, 2.5, 0.01]
 ];
 let syncActiveControl = null;
 
 const displayValue = (key, value) => key.endsWith("GlassTransparency")
-  ? `${Math.round(value)}%` : Number(value).toFixed(2);
+  ? `${Math.round(value)}%` : key === "groundShadowOpacity"
+    ? `${Math.round(value * 100)}%` : Number(value).toFixed(2);
 
 export function syncWebGpuTuningControl(key, value) {
   syncActiveControl?.(key, value);
@@ -65,7 +68,7 @@ export function initWebGpuTuning(onChange) {
   panel.className = "webgpu-tuning";
   panel.innerHTML = `<summary>WEBGPU TUNING</summary>
     <div class="webgpu-tuning-body">
-      <p>Live preview settings. The two glass controls affect WHITE/HIDDEN and B&W separately.</p>
+      <p>Live preview settings. The two glass controls affect WHITE/HIDDEN and B&W separately. GROUND SHADOW adjusts the empty ground's cast shadow in ORIGINAL, WHITE and HIDDEN; B&W keeps its black shadow.</p>
       <div class="webgpu-tuning-controls"></div>
       <div class="webgpu-tuning-actions">
         <button type="button" data-action="save">SAVE</button>

@@ -54,6 +54,8 @@ function applyPreviewTuning() {
     ? "none"
     : `brightness(${settings.brightness}) contrast(${settings.contrast}) saturate(${settings.saturation})`;
   sun.intensity = settings.sunStrength;
+  if (State.ground && State.currentMode !== "renaissance")
+    State.ground.material.opacity = settings.groundShadowOpacity;
   neutralBackground.set(0xefefed).multiplyScalar(settings.backdrop);
   updateBlackBackground();
   const whiteStudy = State.currentMode === "white" || State.currentMode === "hidden";
