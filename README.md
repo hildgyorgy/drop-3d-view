@@ -1,118 +1,68 @@
 # Drop & View
 
-SAVE SCENE PACKAGE includes a small scene thumbnail in the `.dvrender` v1 manifest
-(JPEG, at most 640 pixels on the longer side, preserving aspect ratio). Drop &
-View Render displays it beside the job. It does not start a preview render;
-older packages without a thumbnail remain supported.
-
-**Current version: 2.0**
+**Version 2.0** · A lightweight browser-based architectural 3D viewer by **György Hild**.
 
 ![Drop & View – 3D model viewer](demo/drop-and-view.png)
 
-A lightweight browser-based 3D model viewer by **György Hild**. Open a model, explore it, and share the file with a client who can view it without installing a desktop application or creating an account.
+Open a GLB, explore and materialize it, compose a view, and share the file with a client who needs no desktop viewer or account. Keep the model central and the presentation quick and uncluttered.
 
 **[Open the viewer](https://hildgyorgy.github.io/drop-3d-view/)** · **[Usage guide and support](https://hildgyorgy.github.io/app-support/drop-view/)**
 
-## Render with the native companion
-
-Run the updated Drop & View Render app, then choose **i → RENDER WITH BLENDER → RENDER → CONNECT**
-and approve the connection. CONNECT automatically detects the companion
-extension in Safari, Chrome or Edge. Install/enable it first; Chrome/Edge's local
-prototype setup is in the native app's **Browser Bridge → Set Up Chrome / Edge…**
-menu. **RENDER** sends the current scene directly to Cycles
-using Recommended quality, with the displayed image size and sample maximum.
-The browser shows progress/time and **CANCEL**. After completion, **SHOW IN FOLDER**
-reveals the PNG in **Downloads / Drop & View Render**. Existing files get numbered
-siblings. No model is uploaded to a developer-operated server.
-
-While one render runs, compose another camera and press **RENDER** again.
-It queues a separate snapshot and starts it after the current render. Use the job
-selector to revisit earlier submissions or cancel a waiting job. An uncertain upload response offers
-**RETRY SEND** for the same saved scene without creating duplicates. Accepted
-renders continue if the browser disconnects. **SAVE SCENE PACKAGE** remains available
-when browser permissions prevent local access. See the
-[bridge contract](docs/RENDER_BROWSER_BRIDGE.md). Rebuild/restart the native app
-and update the webapp together; this is not a Windows implementation.
-
 ## Getting started
 
-1. Drop a **GLB** file onto the page, or choose **OPEN**. You can also try **DEMO 1** or **DEMO 2** on the start screen; both renderers use the same two files.
-2. Drag with the left mouse button to orbit, drag with the right button to pan, and scroll or pinch to zoom.
-3. Double-click a point on the model to bring it to the centre of the view.
-4. Lost your model while zooming or panning? Choose **ZOOM ALL** at the bottom centre to fit the whole model back into view while keeping the viewing direction, projection and group visibility.
+1. Drop a **GLB** onto the page, choose **OPEN** on the start screen, or try **DEMO 1 / DEMO 2**.
+2. Left-drag to orbit, right-drag to pan, scroll or pinch to zoom. Double-click a model point to center it.
+3. **ZOOM ALL** fits the model while preserving viewing direction, projection and group visibility.
+4. **FILE** opens a compact panel beneath its button: **OPEN GLB** and, after applicable material edits, **SAVE GLB**.
 
-Use a modern browser with JavaScript. The viewer uses WebGL by default; WebGPU is available through the debug renderer selector. Large models may require more memory and a more capable device.
+GLB is the only supported model format. Export from the separate [Archicad GLB Exporter](https://github.com/hildgyorgy/archicad-glb-exporter), or convert another application's model to a self-contained GLB. The viewer also opens its own `.dvrender` scene packages. A valid exported initial view is used on opening; other models receive an automatic fit.
+
+Use a modern JavaScript/WebGL-capable browser. Large models need appropriate memory/GPU capacity. **Normal view and AUTO use WebGL.** `?rendererDebug=1` defaults to experimental WebGPU while respecting a saved manual renderer choice. No universal WebGPU device-support or visual-parity claim is made.
 
 ## Views and controls
 
-- **Display styles:** ORIGINAL, WHITE, HIDDEN, WIRE and B&W.
-- **PERSP:** perspective viewing with an adjustable field of view.
-- **AXON:** an orbitable axonometric view with parallel projection.
-- **ORTHO:** TOP, FRONT, LEFT, RIGHT and BACK presets. Elevations can be rotated horizontally while remaining upright and orthogonal. TOP stays fixed. Double-click centring preserves the current ORTHO direction.
-- **CONTROLS:** sun direction, sun height, glass transparency and shadows. Camera FOV is available in PERSP; sun and shadow controls are disabled in WIRE.
-- **ORBIT / FLY:** orbit around the model, or fly through it with WASD/arrow keys; E/Q changes height. Where pointer lock is unavailable, FLY uses mouse dragging to look around.
-- **PATH TRACER:** optional progressive path-traced rendering under ORIGINAL mode. Legacy alpha-blended glass is upgraded to thin physical glass when it can be distinguished safely from masked or texture-backed transparency. SUN DIRECTION is shared by ORIGINAL and PATH TRACER. For GLBs with an exported sun position, both direction and height are shared, and the HDRI lighting aligns with that sun. Without exported sun data, the HDRI retains its native sun height, so SUN HEIGHT adjusts only the regular ORIGINAL sun. The SAMPLES status shows the number of samples per pixel. Compose the view in ORIGINAL mode before activating PATH TRACER; camera controls stay locked while the progressive image refines. The default WebGL renderer uses its own path tracer; the WebGPU path tracer remains available in debug mode.
-- **SECTION:** toggle cutting with the circle, choose an X/Y/Z axis and move the section slider to inspect the interior.
-- **GROUPS:** show or hide the model's exported top-level groups.
+- **ORIGINAL / WHITE / HIDDEN / WIRE / B&W** select display style.
+- **PERSP / AXON / ORTHO** select perspective, orbitable parallel view, or TOP/FRONT/LEFT/RIGHT/BACK presets. Orthographic centering preserves direction.
+- **ORBIT / FLY**: fly with WASD/arrows, E/Q for height and Shift for speed; drag-look is available when pointer lock is unavailable.
+- **CONTROLS** contains sun, shadow, glass and camera settings; WIRE disables incompatible lighting controls.
+- **GROUPS** changes exported top-level visibility. **SECTION** inspects interiors with an axis-aligned cut.
+- **PATH TRACER** refines ORIGINAL progressively. Compose first: camera navigation is locked while it runs. The WebGL and debug WebGPU adapters are distinct; neither transfers accumulated samples to the companion.
+- **i → TAPE MEASURE** provides one experimental 3D distance segment. Drag its endpoints onto visible model surfaces; metre accuracy depends on model scale. It has no snapping or export/persistent history.
+
+The three corner menus start closed; model-area clicks or Escape close them. Tool panels are nonmodal and close with X or Escape while focused. Adaptive non-red labels change contrast against the model; this is a visual aid, not an accessibility guarantee.
 
 ## Material Workbench
 
-The standalone viewer's red **i** panel opens the optional **MATERIAL WORKBENCH**. Any selected material can become SURFACE, POLISHED METAL, LACQUERED or GLASS, including models from other applications. Choosing GLASS resets its color to white and replaces all shading and maps with the Archicad exporter's thin physical-glass preset: transmission 0.98, roughness 0.03, IOR 1.5, zero metalness and no volume. Tint, transmission and roughness can then be adjusted. Glass can also be converted back into any other type; UNDO and RESET remain available. JPEG/PNG base-colour, roughness, OpenGL normal and ARM maps are supported in surface modes. APPLY changes only the live preview; the source file is never overwritten. For a user-opened editable GLB, **FILE → SAVE GLB** downloads a modified copy after APPLY; `.dvrender` export includes the same applied materials.
+Open **i → MATERIAL WORKBENCH** and click a surface. All primitives sharing that material are edited together. SURFACE, POLISHED METAL, LACQUERED and GLASS can be selected in either direction. GLASS starts from a clean thin physical-glass profile, clearing inherited maps/shading; tint, transmission and roughness remain adjustable.
 
-The built-in demos are fully editable for experimentation but cannot be saved. A GLB exported with `asset.extras.dropView.materialWorkbench.policy` set to `disabled` remains view-only and asks the user to request an editable version from its owner. Older files and GLBs without that explicit policy remain editable. The Material Workbench and its code are not loaded in embedded viewers.
+Drop JPEG/PNG maps individually or together. Editable categories support color, GL/DX normals, ARM/ORM, roughness, metalness and AO; unknown names remain available for manual assignment. APPLY previews the edit; UNDO and RESET restore previous/original material state. **FILE → SAVE GLB** writes a patched copy; the source file is never overwritten. Scene packages contain the same applied materials.
 
-## Measurements (experimental)
+Demos can be edited but not saved as GLB. Explicit exporter editing policy can make a model view-only. Workbench and measurement editing are unavailable in embedded viewers. See the [Workbench specification](webgpu-lab/MATERIAL-WORKBENCH.md).
 
-Toggle **TAPE MEASURE** in the red **i** panel, then drag each black endpoint onto a model surface. The red ruler shows the straight-line 3D distance in metres and adapts its subdivisions to the current view. Endpoints remain attached while orbiting or zooming; only dragging a handle temporarily suspends the camera. Empty-space drops retain the last valid point. Hidden groups and section-clipped surfaces cannot receive endpoints.
+## Render scenes and the native companion
 
-The first version provides one measurement, without edge/vertex snapping. Accuracy depends on the GLB's scale and endpoint placement. Switching the tool off preserves the current measurement; opening another model or switching renderers clears it. Measurements are a viewer overlay, are not saved into exported GLBs, and are unavailable in embedded viewers.
+Open **i → Experimental features → RENDER WITH BLENDER**:
 
-### Debug WebGPU architectural glass
+- **IMPORT / EXPORT** opens or saves a `.dvrender` scene: current edited GLB, camera/frame, group visibility, lighting, active HDRI, render targets and a small thumbnail.
+- **RENDER** detects the companion Safari/Chrome/Edge extension and connects, with approval, to [Drop & View Render](https://github.com/hildgyorgy/drop-view-render). It sends an immutable scene to the native Blender/Cycles queue and shows progress, cancellation and output reveal. DENOISE and ADAPTIVE initially are ON; older app/extension builds may require updating to turn them off.
 
-With `?rendererDebug=1`, select WEBGPU and start PATH TRACER. **ARCH GLASS · OFF / ON**
-appears below it, initially off. Switching it restarts accumulation. It bypasses
-exporter-selected clear window meshes for direct-light shadow rays; it is an
-architectural lighting approximation, not refracted or tinted shadow transport.
-Only meshes entirely using explicit `archicad.clearGlassOverride` physical glass
-qualify. Mixed opaque/glass meshes and unmarked glass are left alone. The toggle
-is disabled when no eligible mesh exists. IOR, thickness and all material values
-stay authored; the temporary object flag is restored after the tracer captures it.
-It is not saved into GLB/render packages or browser preferences. The regular
-WebGL path tracer and Cycles output do not use this debug experiment.
+Mobile/tablet devices retain IMPORT / EXPORT and hide RENDER. A narrow desktop window retains both tabs. The native app/Blender must run on a supported desktop system; current platform/install instructions belong to its own repository.
 
-### Dormant GLASS LIGHT experiment
+New scene targets default to 500 samples, 6 bounces / 10 transmissive bounces. Image size follows the canvas's **physical pixels**; resizing is a convenient composition/resolution workflow. Imported package dimensions/aspect stay fixed until another model is opened. Turn SECTION off before saving a scene.
 
-The PATH TRACER contains an off-by-default, currently hidden experiment for brightening dark interiors. It makes only the Archicad exporter's explicitly selected Clear Glass materials (`extras.archicad.clearGlassOverride: true`, with physical transmission) emit neutral light; legacy transparent materials and cutouts do not emit. It can improve an interior view when the windows are outside the frame, but visible windows become glowing white panes and convergence can be noisy. The imported GLB and ORIGINAL mode are never changed. To try it again, set `GLASS_LIGHT_EXPERIMENT_ENABLED` to `true` in `js/view/photo1.js`; the GLASS LIGHT button under PATH TRACER will reappear. The experiment remains isolated in `js/view/photo1.js` and `js/model/material-policy.js`, with its dormant button styling in `index.html`, `css/style.css`, `css/adaptive-contrast.css`, and `js/ui/adaptive-contrast.js`.
+Opening a package restores the scene without starting the path tracer. It is a flattened snapshot, not an original-model/edit-history archive. Current packages require producer identity; old experimental layouts are rejected. The browser has no unattended batch-render station. SAVE A RENDER SCENE remains available without the extension; the scene can be opened in the native app later.
 
-The three corner menus start closed. Click their labels to open or close them; click the model area or press Escape to close them. The red **i** beside OPEN opens an About panel with Material Workbench, Support and, when included in the GLB, the model's design credits.
+An uncertain submission offers **RETRY SEND** for the same scene/ID. Accepted renders continue when the browser disconnects. Compose another camera to queue another immutable snapshot. Native browser outputs default to **Downloads / Drop & View Render**, preserving existing images with numbered filenames. The web page uploads no model to a developer-operated server and makes no direct HTTP call to localhost.
 
-### Adaptive menu contrast
-
-When a model is open, the non-red overlay labels use CSS `mix-blend-mode: difference`: they appear dark over light pixels and light over dark pixels without putting panels over the model. Safari sometimes leaves those labels white over the WebGL canvas, so it samples the rendered canvas beneath each label about twice per second and switches that label between crisp dark and white text. This avoids panels and text halos; Safari's switch is per label, not per letter. Red active and hover states, the About button, sliders and coloured controls keep their normal colours. This is a visual aid, not a guaranteed contrast or accessibility threshold; labels can still be faint over mixed or mid-tone areas.
-
-The feature is isolated in [`css/adaptive-contrast.css`](css/adaptive-contrast.css) and [`js/ui/adaptive-contrast.js`](js/ui/adaptive-contrast.js). To switch it off, remove the stylesheet link from `index.html` and the `updateAdaptiveContrast` import/call from `js/main.js`; the viewer then uses its original styling. For a complete code cleanup, also remove the Safari-detection script and the inert `adaptive-text` spans/classes from the slider and toggle labels in `index.html`. These wrappers let only the words blend while the red slider thumbs and toggle indicators remain untouched. The CSS also replaces some `fixed` and transformed positioning with visually equivalent `absolute` positioning while a model is open, because those stacking contexts otherwise prevent the labels from blending with the WebGL canvas—especially in windows at or below 1100 px wide.
-
-If a file cannot be opened, the start screen returns with a red error message in place of the privacy note. Try another file or the demo.
-
-## Model formats
-
-**GLB is the only supported model format.** A self-contained GLB carries geometry and textures in one file and gives the most consistent materials and visual result. Export directly from Archicad with the Drop & View GLB Exporter, or convert another model to GLB before opening it.
-
-GLB files exported with a saved Drop & View initial view open from that viewing direction and projection, automatically zoomed to show the whole model. Files without one still open in the automatically fitted view.
-
-See the [support guide](https://hildgyorgy.github.io/app-support/drop-view/) for export workflows and limitations.
+Details: [scene/import contract](docs/IMPORT_EXPORT.md), [browser bridge](docs/RENDER_BROWSER_BRIDGE.md), [rendering and experiments](docs/RENDERING.md).
 
 ## Privacy and sharing
 
-Your selected model is processed locally in your browser. Drop & View does not upload it to a developer-operated server and requires no account or login.
-
-To share a project, send the model file and the viewer's web address. There is no model-hosting service or uploaded-model sharing link.
-
-The published app serves its renderer packages, environment image and demo from its own website. If a GLB uses Draco compression, the decoder is fetched from jsDelivr. External online converters are separate services with their own upload processes and privacy terms.
+Selected models are processed locally. No account or model-hosting service is provided. Share the file and viewer address with your client. Static renderer packages, demos and HDRI load from the viewer site; Draco decoders load from jsDelivr when needed. External converters are independent services with their own privacy policies.
 
 ### Experimental website embed
 
-An architect can keep a public GLB on their own website and place this classic script at the desired point in an HTML page:
+Place this script on the architect's website:
 
 ```html
 <script
@@ -122,9 +72,9 @@ An architect can keep a public GLB on their own website and place this classic s
 ></script>
 ```
 
-`data-poster="/path/to/preview.webp"` adds an optional cover image. The GLB URL must be on the **same origin as the architect's page** and end in `.glb`. The script makes a preview button and loads the model only after a click. The host page fetches its own file and passes a browser Blob to a full-screen Drop & View iframe using an origin-checked message; it does not upload the file to Drop & View, and no CORS configuration is needed. The model remains publicly downloadable from the architect's website. The pilot currently uses the normal WebGL viewer and does not change the standalone OPEN/DEMO workflow.
+The `.glb` URL must be on the **same origin as the host page**. `data-poster="/path/to/preview.webp"` provides a cover. A click fetches the host's model and passes a Blob through an origin-checked message to the full-screen viewer iframe; no model upload or CORS setup is needed. The model remains publicly downloadable from its host.
 
-For an interactive model directly in the page, add `data-inline="true"`. The iframe loads near the viewport, allows orbit/zoom without the viewer UI, and expands the **same iframe** to full screen with the usual controls. The model and camera are kept when expanding or returning to the page. The Tisza-tó V3 pilot uses this mode.
+`data-inline="true"` loads near the viewport, supports orbit/zoom without normal viewer UI, and expands the same iframe to full screen while keeping model/camera. The Tisza-tó pilot uses this mode. This remains an experimental delivery workflow.
 
 ## Free to use; proprietary code
 
@@ -134,72 +84,45 @@ This is not an open-source licence. Except where applicable law or separate perm
 
 See [LICENSE](LICENSE) for the full terms. For permission requests, contact [hild.gyorgy@freemail.hu](mailto:hild.gyorgy@freemail.hu).
 
-## Possible next steps
+## Local development and checks
 
-### Experimental render snapshot transfer
-
-The FILE window is a compact nonmodal panel with the dashed, translucent styling of the Material Workbench. Blender tools use a separate panel with the same styling. Neither blocks the viewer. Close either with the × button, or Escape while focus is inside it.
-
-Choose **FILE** in the top bar to import a GLB or save the edited model as a new GLB. Open **i → Experimental features → RENDER WITH BLENDER** for scene/render tools. **IMPORT / EXPORT** contains **OPEN A RENDER SCENE** and **SAVE A RENDER SCENE**, both using `.dvrender` packages. **RENDER** contains the app download link, CONNECT, TEST CONNECTION, RENDER SCENE, image dimensions, samples, fixed bounce counts (6 / 10), and circular DENOISE / ADAPTIVE switches, both ON initially. Turning adaptive sampling off gives fixed sampling; when enabled its noise threshold is 0.03. Quality switches apply to direct browser submissions and are frozen with each submitted scene; they do not change the in-app path tracer or the `.dvrender` v1 format. Turning either switch off requires an updated native app and browser extension advertising `quality-controls`; older installs remain usable with both ON. A package contains the current materialized GLB, view, HDRI, pixel dimensions and sample/bounce targets, plus a thumbnail. It is a scene snapshot, not a lossless archive of the original GLB.
-
-**OPEN .DVRENDER** replaces the visible model with the package's current materialized GLB and restores its camera, lighting, group visibility, image frame and render target. The dialog closes and path tracing stays off. Continue editing the model or view, start **PATH TRACER** manually, save the model as GLB through the EXPORT tab, or export another render package. The saved pixel resolution and aspect ratio stay fixed across browser resizing and camera projection changes until a different model is opened. The export's TARGET SAMPLES field is restored from the package.
-
-The browser does not batch-render `.dvrender` packages. Final unattended rendering is handled by the separate native [Drop & View Render](https://github.com/hildgyorgy/drop-view-render) application through Blender/Cycles. New exports default to **500 samples**. Turn off **SECTION** before exporting: the export button is disabled while section cutting is enabled. A v1 package accepts at most **two resources**: the current GLB and an optional HDRI. The 2 GB file-size limit also applies. Previously accumulated path-tracing samples are never transferred.
-
-New packages record the creator's app version, rendering revision and HDRI content identity. They include the HDRI bytes, which override the default environment only for the loaded scene and its render. Opening another GLB or an older package without an HDRI restores the app default. Re-exporting an imported scene retains its packaged HDRI. The HDRI's hash and pixel data are validated before replacing the scene. A matching embedded HDRI does not cause a default-asset mismatch warning; renderer/app differences still warn. Older packages without identity information remain supported with an unverified-compatibility notice. Renderer code is not embedded in the package.
-
-The main WebGL model window also offers **SAVE IMAGE** below **PATH TRACER** in debug mode. It saves the current accumulated image as a PNG without controls, whether tracing is running or paused, without starting a new render.
-
-- Real-world sun and shadow studies using the project's geographic location, orientation, date and time.
-- More granular visibility controls beyond the current exported top-level groups.
-
-## Local preview
-
-The normal preview uses subtle HDRI lighting and reflections behind a solid background. HDRI loading starts alongside app startup; a model is first shown after its environment is ready, with WebGL's reflection filtering prepared in advance to avoid a later lighting change. If the HDRI fails to load, direct lighting remains available. Like WebGPU and the path tracer, WebGL clamps HDRI values to the finite half-float range before upload, preventing the iOS black-model issue. With `?rendererDebug=1`, WebGL retains **CONTROLS → HDRI LIGHT** for comparison; it starts enabled and does not affect the path tracer's own lighting.
-
-For the author, authorised contributors, or anyone with separate permission to run a local copy, serve the repository over HTTP:
+For the author, authorized contributors, or others with separate permission to run a local copy: use **Node.js 24** and **pnpm** (CI pins 11.25.0). Root dependencies supply tests; the separate lab dependencies supply renderer builds.
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm --dir webgpu-lab install --frozen-lockfile
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. ES modules require an HTTP server; opening `index.html` directly with a `file://` URL is not sufficient. The published root contains prebuilt WebGPU and WebGL renderer packages under `renderers/`; `AUTO` uses WebGL. The manual comparison selector is available with `?rendererDebug=1`, which defaults to WebGPU unless a manual AUTO/WEBGL/WEBGPU choice was saved. Without that parameter, the page uses WebGL even if WebGPU was selected during an earlier debug session. The path tracer is pinned to the released `three-gpu-pathtracer` 0.0.28, with Three.js 0.187.0 and `three-mesh-bvh` 0.9.17. To rebuild the packages after source changes, run `pnpm build:public` from `webgpu-lab/` (after `pnpm install`). Do not edit the generated `renderers/` files by hand.
+Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?rendererDebug=1`. A `file://` page is insufficient. The tracked `renderers/` packages already serve both backends; do not hand-edit them.
 
-Draco-compressed user GLBs remain supported. Their decoder is fetched on demand from the pinned Three.js CDN version, so opening such a file requires a network connection; no decoder copy is shipped in either renderer package. The two bundled demo GLBs are unchanged and do not use Draco compression.
-
-The baked WebGPU preview calibration also applies outside debug mode. With `?rendererDebug=1` and WEBGPU selected, open the **WEBGPU TUNING** panel at the upper right to adjust it live, including separate glass transparency for WHITE/HIDDEN and B&W. SAVE keeps the values in this browser for later debug sessions; COPY JSON gives you the exact numbers to share or bake into the defaults. RESET restores the current code defaults. The controls are disabled while the path tracer is active.
-
-The model, camera, backend and section logic have automated tests. With Node.js and pnpm installed, run:
+After runtime-source changes, rebuild before testing the public bundles:
 
 ```sh
+pnpm --dir webgpu-lab build:public
 pnpm test
-pnpm exec playwright install webkit  # first browser-test run on a new machine
+pnpm exec playwright install webkit  # first browser run on a new machine
 pnpm test:smoke
+git diff --check
 ```
 
-The WebKit smoke suite opens a user GLB, verifies a visible rendered canvas,
-saves and reopens a `.dvrender` package, checks GPU-loss recovery and the
-WebGPU backend handoff when the test browser exposes a usable adapter, and
-confirms that the WebGL path tracer builds its BVH in a worker and produces
-samples. GitHub Actions runs the unit and WebKit smoke suites on every pull
-request and push to `main`.
+`pnpm --dir webgpu-lab build:unified` creates an ignored standalone preview under `webgpu-lab/dist-unified/`. CI runs unit and WebKit smoke checks on pull requests and main pushes; it does not rebuild or deploy the site. Include generated additions/deletions when committing runtime changes. Root HTML/CSS are deployed too. Documentation-only changes do not need a renderer build.
 
-## Project layout
+The smoke suite covers model/material operations, scene packages and camera frame, context recovery, worker BVH/progressive samples and WebGPU selection/handoff when an adapter exists. Set `DVR_REQUIRE_WEBGPU=1` to require one for the relevant check; otherwise a pass need not imply a GPU render. Visual parity, real Safari and long-run memory are separate checks. `format:check` exists; avoid unrelated blanket formatting.
 
-For a new development chat, start with the [project handoff](PROJECT_HANDOFF.md).
+## Project documentation
 
-- `index.html` — shared viewer interface and renderer bootstrap
-- `renderers/` — generated, same-origin WebGPU and WebGL packages for GitHub Pages
-- `webgpu-lab/` — renderer adapters and build scripts for both packages (the old standalone lab page is retired)
-- `css/` — layout and visual styling
-- `js/core/` — scene, cameras, controls and application state
-- `js/model/` — model loading and materials
-- `js/view/` — display modes, navigation, framing, lighting and edges
-- `js/section/` — clipping, intersection collection, planar contours, fill triangulation and section rendering
-- `js/ui/` — menus, messages and model inspection helpers
-- `assets/hdri/` — one shared environment image for normal HDRI fill and the path tracers
-- `demo/` — sample model used by the viewer
-- `test/` — automated tests for model, backend, camera and section logic
+Start a fresh session with [AGENTS.md](AGENTS.md) and [current status](docs/STATUS.md), then read only relevant topics:
+
+- [Architecture and module map](docs/ARCHITECTURE.md)
+- [Rendering, calibration and workarounds](docs/RENDERING.md)
+- [GLB, exporter metadata and scene interchange](docs/IMPORT_EXPORT.md)
+- [Design and interaction intent](docs/DESIGN.md)
+- [Roadmap and deferred investigations](docs/ROADMAP.md)
+- [Decisions and lessons](docs/DECISIONS.md)
+- [Browser/native transport contract](docs/RENDER_BROWSER_BRIDGE.md)
+
+[PROJECT_HANDOFF.md](PROJECT_HANDOFF.md) is a short navigation page, not another development log. Workbench, legacy material-variant and archived PBR-fixture documents remain under `webgpu-lab/`. Native renderer, exporter and support-site changes belong to their separate repositories.
 
 ## Third-party components
 

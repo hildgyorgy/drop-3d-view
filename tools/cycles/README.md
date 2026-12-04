@@ -1,6 +1,6 @@
 # Drop & View Render
 
-The Blender/Cycles bridge and its future native client are now developed as the
+The Blender/Cycles bridge and its native client are developed as the
 separate **Drop & View Render** project:
 
 https://github.com/hildgyorgy/drop-view-render

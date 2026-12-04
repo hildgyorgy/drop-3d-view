@@ -1,0 +1,55 @@
+# Decisions and useful lessons
+
+Reconciled 2026-12-04 from current source, existing documentation and explicit product decisions. This is a decision record, not a transcript or implementation backlog. Revisit conditions are triggers to investigate, not automatic permission to change behavior.
+
+## Browser viewer and native final renderer
+
+**Problem:** long unattended browser renders, queues and browser download/device limits made a render station cumbersome. **Decision:** retain one-click in-app path tracing and scene save/open, but move final/batch rendering to the separate native Cycles companion. The old iframe/IndexedDB browser render queue was removed. The current IndexedDB backend handoff is unrelated and must stay. Reconsider additional browser automation only for a specific user need and measured benefit.
+
+## Keep WebGL while developing WebGPU
+
+**Problem:** experimental renderer capabilities, images and device stability differ. **Decision:** one shared UI/module contract, public AUTO/WebGL, explicit debug WebGPU selection. A WebGPU-only app is a future goal, not the current release policy. Require broad support, material/lighting checks and stability evidence before promotion; preserve WebGL path tracing during upstream API migration.
+
+## Native extension connection
+
+**Problem:** direct HTTPS-page → HTTP-loopback access is browser/permission dependent; asking architects to manage a separate server is poor UX. **Decision:** detect the companion extension and use Native Messaging with explicit native approval. The native relay may use its own loopback HTTP service; the web page does not. SAVE A RENDER SCENE remains the file-based alternative. Do not revive the retired direct HTTP selector from historical documentation.
+
+**Lesson (Safari, 2026-11-12):** connection tests succeeded while fast chunk submission failed with `native_unavailable` / `SFErrorDomain error 3`. An 80 ms chunk cadence allowed the same scene to reach Blender 5.3.0. Preserve pacing and acknowledged/digested chunks; do not conclude Blender is broken from a send-stage failure. Native status polling must not overwrite the actual submission error. This is observed behavior, not a universal documented Safari rate-limit constant.
+
+## Flattened scene packages
+
+**Problem:** embedding original plus resolved GLBs and edit history complicated an early, single-user format. **Decision:** `.dvrender` v1 carries one current materialized GLB, optional HDRI and scene/render metadata. No lossless-editing promise or legacy experimental layout support. The original source can be exported again from the authoring application. Revisit only if a real editing/archive workflow requires more than a snapshot.
+
+## GLB patching, metadata and owner intent
+
+**Problem:** whole-scene re-export can discard application metadata/extensions and change geometry. **Decision:** patch material/image records and append UVs in the original GLB. Keep baseline bytes, reference-count/ownership discipline and conservative resource pruning. The Workbench policy is a viewer-level statement of owner intent, not file encryption or DRM. The viewer stays useful for non-Archicad GLBs.
+
+## Clean glass conversion
+
+**Problem:** third-party exports may lack physical glass or carry unwanted glass settings. **Decision:** every material can become GLASS or become opaque again. GLASS clears inherited shading/maps and starts from the exporter's thin physical-glass profile. Do not preserve incompatible material state under a renamed checkbox. Keep alpha coverage distinct from transmission; never fix physical window shadows by silently converting all glass to alpha blending.
+
+## Texture packages and meter UVs
+
+**Problem:** loose JPG/PNG files do not provide a reliable material-slot declaration. **Decision:** recognize common filename tokens, expose editable type selectors and retain unknown images for assignment. DX normal conversion and ARM AO extraction happen for rendering/export while raw inputs remain available for undo/handoff.
+
+**Problem:** new world-size texture mapping must not destroy authored UVs. **Decision:** keep source UV0 and append a separate meter-projected UV1. Box-projection seams on curved surfaces and occupied/incompatible UV1 cases are explicit limitations. The WebGL tracer's UV alias is temporary geometry, not loss of the source map. Anti-tiling and broader mapping changes are deferred.
+
+## Deliberate UI ownership
+
+FILE owns GLB import/save and opens beneath its button. Optional Workbench, tape and Blender tools live under i. Render scenes belong to the Blender panel's IMPORT / EXPORT tab; native connection/job controls belong to RENDER. Hide only that tab on phones/tablets, not on narrow desktop windows. Keep panels nonmodal, concise and consistent; preserving easy live presentation is the design goal.
+
+## Adaptive labels and filtered-canvas layering
+
+**Problem:** a fixed/z-indexed or transformed UI isolates difference blending. **Decision:** release those stacking contexts after model load and sample labels on Safari where necessary. **Lesson (2026-11-28):** non-neutral CSS contrast on a late-appended WebGPU canvas created a new stacking context above the UI. Mount that canvas before `#viewerUI`; increasing arbitrary UI z-index would sacrifice the intended adaptive behavior. Recheck popup clicks after graphics/layout changes.
+
+## Extra shadow contrast is a preview choice
+
+The first GROUND SHADOW control affected only the empty floor and missed the architectural need. **Decision (2026-11-29):** one SHADOW STRENGTH control covers model-received and ground shadows. 100% is unchanged; >100% is explicitly artistic, shadow-mask-based darkening, not a new physical lighting solution. Keep it out of material/scene exports and preserve the original sun/HDRI strength.
+
+## Glass lighting experiments remain separate
+
+GLASS LIGHT's emissive windows could glow white and converge noisily; it remains hidden/off. ARCH GLASS is an opt-in WebGPU shadow-ray bypass, not a physical glass-transport fix. WINDOW LIGHTS is an explicit area-light approximation from exporter metadata. None establishes general refractive caustics or equality with Cycles. Retire a workaround only after verifying the replacement on the pinned/proposed engine and representative scenes.
+
+## Native implementation and alternatives
+
+Keep the companion UI native; Blender's bundled Python runs the adapter, with no additional Python runtime or Terminal-based user workflow. Windows support is owned by that separate project. Metal-PathTracer-arm64 is a deferred possible Cycles alternative, not a reason to replace Three.js or start building another engine now. See [roadmap](ROADMAP.md) for dated findings and the older failed compiler experiment.
