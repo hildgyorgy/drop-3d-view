@@ -228,6 +228,30 @@ test("normal view uses WebGL and a fresh debug view selects WebGPU", async ({ pa
     await page.locator("#openAgain").click();
     await expect(page.locator("#filePanel")).toBeVisible();
     await page.locator("#filePanel [data-close]").click();
+
+    // Hold the first BVH jobs back so replacement reliably hits the
+    // cancellation path, even on a fast machine.
+    await page.evaluate(() => {
+      const WorkerConstructor = window.Worker;
+      window.Worker = class extends WorkerConstructor {
+        postMessage() {
+          document.documentElement.dataset.traceWorkerStarted = "true";
+        }
+        terminate() {
+          document.documentElement.dataset.traceWorkerTerminated = "true";
+          return super.terminate();
+        }
+      };
+      window.restoreTraceWorker = () => { window.Worker = WorkerConstructor; };
+    });
+    await page.locator("#photo1Button").click();
+    await expect(page.locator("html")).toHaveAttribute("data-trace-worker-started", "true");
+    const replacementPath = fileURLToPath(new URL("../demo/demo_house.glb", import.meta.url));
+    await page.setInputFiles("#fileInput", replacementPath);
+    await expect(page.locator("html")).toHaveAttribute("data-trace-worker-terminated", "true");
+    await expect(page.locator("#photo1Button")).toHaveText("PATH TRACER");
+    await page.evaluate(() => window.restoreTraceWorker());
+
     await page.locator("#photo1Button").click();
     await expect(page.locator("#performanceStats")).toHaveText(/SAMPLES • [1-9][0-9]*/, { timeout: 60_000 });
     await page.locator("#photo1Button").click();

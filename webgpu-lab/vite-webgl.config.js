@@ -8,7 +8,7 @@ import { externalDracoDecoder } from "./external-draco-decoder.js";
 // This does not replace the published CDN-based page or add another product UI.
 export default defineConfig({
   root: projectRoot,
-  resolve: { alias: dependencyAliases },
+  resolve: { alias: dependencyAliases() },
   plugins: [externalDracoDecoder()],
   server: { host: "127.0.0.1", port: 8002, strictPort: true },
   build: {

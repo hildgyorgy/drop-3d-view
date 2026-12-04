@@ -28,7 +28,7 @@ Last reconciled **2026-12-04**. This is a distinction between direction, candida
 ## Investigation candidates, not promises
 
 - Physical sun-through-glass lighting and caustics; retire approximations only when a real replacement is verified on representative scenes.
-- New `three-gpu-pathtracer` releases. The **2026-11-27** upstream review found released 0.0.28 plus unreleased API/BVH changes and removal of the upstream WebGL tracer. That is dated evidence, not today's latest-version assertion. Recheck release metadata/source before choosing a migration; preserve our WebGL tracer separately if required.
+- Evaluate the debug **0.0.30** WebGPU tracer on representative models and devices. Test Three.js r188 as a separate step once the stable package is available. The **2026-12-04** upstream check found r187 still published as latest and confirmed that 0.0.30 explicitly supports its timestamp API. See [rendering](RENDERING.md).
 - Geographic/date/time sun studies beyond current exported/manual sun direction.
 - Finer visibility selection beyond top-level groups.
 - More complete support-site documentation for the native connection and newer tools, in the separate `app-support` repo.

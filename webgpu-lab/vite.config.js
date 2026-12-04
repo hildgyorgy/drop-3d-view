@@ -21,7 +21,7 @@ const replacementModules = new Map([
 export default defineConfig({
   root,
   resolve: {
-    alias: dependencyAliases
+    alias: dependencyAliases(true)
   },
   plugins: [
     externalDracoDecoder(),

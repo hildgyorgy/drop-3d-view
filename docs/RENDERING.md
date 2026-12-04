@@ -14,7 +14,7 @@ Source baseline: **2026-12-04**; library behavior below refers to the pinned pac
 
 Ordinary URL and AUTO always choose WebGL. `?rendererDebug=1` initially selects WebGPU unless a valid manual AUTO/WEBGL/WEBGPU choice was saved. Explicit WebGPU requires `navigator.gpu`; without it, startup offers a recoverable error/selection path rather than silently pretending to use WebGPU. Touchscreen/viewport width does not choose the renderer.
 
-Current `webgpu-lab/package.json` pins: **Three.js 0.187.0**, **three-gpu-pathtracer 0.0.28**, **three-mesh-bvh 0.9.17**, **Vite 8.2.2**. The lockfile fixes transitive dependencies. The tracer's browser BVH traversal is shader-based; using WebGPU does not itself mean direct hardware RT-unit access.
+Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. WebGL uses **three-gpu-pathtracer 0.0.28** and **three-mesh-bvh 0.9.17** through Vite's WebGL aliases. The debug WebGPU graph uses **tracer 0.0.30** and **BVH 0.10.0**. The tracer's browser BVH traversal is shader-based; using WebGPU does not itself mean direct hardware RT-unit access.
 
 ## Raster light, color and shadows
 
@@ -52,7 +52,9 @@ For WebGL tracing, an exported valid sun couples both direction and height to th
 
 WebGL (`js/view/photo1.js`) builds the BVH asynchronously in a cancellable worker, uses stable noise, default 6 bounces / 10 transmissive bounces and observes imported render targets. Its meter-UV compatibility path clones geometry and aliases UV1 temporarily; original UV0 is not destroyed. Mixed UV-channel materials remain a visual-check case. The library texture-array default is 1024×1024 per layer; do not assume original 4K images imply 4K tracer sampling.
 
-WebGPU (`full-photo.js`) currently sets 6/10 bounce counts directly and captures the scene through `setScene`; it does not use all 0.0.28 worker/target APIs. It has no in-app OIDN integration. Do not equate its adaptive frame scheduling with Cycles adaptive per-pixel sampling, or promise imported target behavior identical to the WebGL adapter. Large-scene memory and long-run device stability need measurement.
+WebGPU (`full-photo.js`) uses the 0.0.30 asynchronous `setScene` API and builds missing geometry BVHs in workers. The adapter aborts the pinned tracer's pending build before disposal and ignores results from stale activations. It retains the full canvas resolution and the fixed 6/10 bounce setup. Adaptive frame budgeting is off with the viewer's r187 renderer, which does not enable GPU timestamp tracking. Imported target parity, in-app OIDN, large-scene memory and long-run stability remain open.
+
+The Safari browser check selects the 0.0.30 megakernel. The default wavefront kernel stalled at zero samples in the December 4 WebKit demo check, which progressed with the megakernel at the same viewer settings.
 
 SAVE IMAGE is currently a debug WebGL feature: repaint/export the accumulated full-resolution result without adding samples or UI. `.dvrender` export captures a new scene for another render, not continuation of that image.
 
@@ -62,12 +64,12 @@ SAVE IMAGE is currently a debug WebGL feature: repaint/export the accumulated fu
 | --- | --- |
 | Physical thin glass | Keep transmission/IOR distinct from alpha coverage. Recognizable legacy alpha glass may be upgraded safely; cutout/texture transparency must not become glass indiscriminately. |
 | WebGL clearcoat compatibility patch | `photo-clearcoat.js` substitutes a stable cosine-based GGX/Smith evaluation for the pinned tracer's acos/tan form. Preserves lacquer instead of deleting it; native Safari previously rendered affected surfaces black. Revalidate patch applicability and GPU appearance on dependency upgrades. |
-| ARCH GLASS | Debug WebGPU tracer only, default OFF, no persistence. Entirely marked physical clear-glass meshes temporarily bypass shadow rays. Mixed/unmarked meshes stay unchanged; properties are restored after scene capture. 0.0.28 requires transform and material updates. This is a lighting approximation without refractive/tinted shadow transport. |
+| ARCH GLASS | Debug WebGPU tracer only, default OFF, no persistence. Entirely marked physical clear-glass meshes temporarily bypass shadow rays. After the async scene build, the adapter captures the flags in a synchronous transform update and immediately restores them. This is a lighting approximation without refractive/tinted shadow transport. |
 | GLASS LIGHT | Dormant/hidden WebGL experiment; `GLASS_LIGHT_EXPERIMENT_ENABLED` is false. Emissive marked windows brightened interiors but could glow white in frame and converge noisily. Not a selected production solution. |
 | WINDOW LIGHTS | Optional, default off; explicit exporter emitter metadata creates approximate area lights. No claim that these reproduce Archicad's photometric lighting. |
-| HDR clear color | WebGPU preview HDR-scaled backdrop is replaced for the tracer, whose 8-bit background packing otherwise darkens/wraps the color. Revisit when upstream background handling changes. |
+| HDR clear color | The tracer uses the page's neutral background. The WebGPU preview uses a separate HDR-scaled backdrop. Keep this calibration during the 0.0.30 trial; upstream fixed dark background quantization but HDR backdrop parity has not been measured. |
 
-**Dated upstream finding (0.0.28, checked November 2026):** shadow rays attenuate alpha-transparent surfaces by opacity. This does not establish general physical transmission/IOR-glass shadow transport or refractive caustics. Preserve authored opaque-alpha physical glass. References: [0.0.28 changelog](https://github.com/gkjohnson/three-gpu-pathtracer/blob/v0.0.28/CHANGELOG.md), [issue 897](https://github.com/gkjohnson/three-gpu-pathtracer/issues/897). A future upgrade must recheck actual source and release status, not treat this limitation as permanent.
+**Dated upstream finding (0.0.30, checked 2026-12-04):** the ordinary shadow-ray traversal attenuates partial opacity and stops at an opaque hit. Full-alpha physical transmission still needs separate validation for direct-light shadow transport. Preserve authored opaque-alpha physical glass. See the [tagged traversal code](https://github.com/gkjohnson/three-gpu-pathtracer/blob/v0.0.30/src/webgpu/nodes/PathtracerBVHComputeData.js#L481).
 
 ## Verification and release discipline
 

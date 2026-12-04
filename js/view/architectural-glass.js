@@ -14,8 +14,8 @@ export function countArchitecturalGlassMeshes(model) {
   return count;
 }
 
-// The pinned tracer captures object shadow visibility synchronously during
-// setScene/updateTransforms. Restore the live scene even if capture throws, so
+// The tracer captures object shadow visibility synchronously in
+// updateTransforms. Restore the live scene even if capture throws, so
 // preview, GLB export, backend handoff and Cycles keep the authored scene.
 export function withArchitecturalGlass(model, enabled, capture) {
   if (!enabled) return capture();

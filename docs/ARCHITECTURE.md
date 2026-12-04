@@ -18,6 +18,8 @@ The system has three separately maintained products:
 
 `js/` is the shared application and WebGL implementation. `webgpu-lab/vite.config.js` replaces selected relative imports with `full-*.js` WebGPU adapters at build time: scene, materials, lighting, view modes, path tracer, section rendering, contrast sampling and Workbench preview. This is not a second public application. Both backends use `demo/demo_house.glb` and `demo/demo_house_2.glb`.
 
+`webgpu-lab/dependency-aliases.js` keeps the Three.js pin shared and resolves tracer and BVH imports per graph, including the worker entry. WebGL keeps the legacy tracer that upstream removed from 0.0.29 onward.
+
 `webgpu-lab/build-unified.mjs` builds both graphs. `--public` updates only the tracked `renderers/` packages; without it, `dist-unified/` receives a standalone local preview plus root UI/assets. Root HTML/CSS and runtime modules loaded outside these bundles also remain part of the deployed app. Generated bundles are committed assets, not source to edit manually.
 
 ## Runtime map

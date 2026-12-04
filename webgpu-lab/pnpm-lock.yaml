@@ -12,11 +12,17 @@ importers:
         specifier: 0.187.0
         version: 0.187.0
       three-gpu-pathtracer:
-        specifier: 0.0.28
-        version: 0.0.28(three-mesh-bvh@0.9.17(three@0.187.0))(three@0.187.0)(xatlas-web@0.1.0)
+        specifier: 0.0.30
+        version: 0.0.30(three-mesh-bvh@0.10.0(three@0.187.0))(three@0.187.0)
+      three-gpu-pathtracer-webgl:
+        specifier: npm:three-gpu-pathtracer@0.0.28
+        version: three-gpu-pathtracer@0.0.28(three-mesh-bvh@0.10.0(three@0.187.0))(three@0.187.0)(xatlas-web@0.1.0)
       three-mesh-bvh:
-        specifier: 0.9.17
-        version: 0.9.17(three@0.187.0)
+        specifier: 0.10.0
+        version: 0.10.0(three@0.187.0)
+      three-mesh-bvh-webgl:
+        specifier: npm:three-mesh-bvh@0.9.17
+        version: three-mesh-bvh@0.9.17(three@0.187.0)
     devDependencies:
       vite:
         specifier: 8.2.2
@@ -250,6 +256,24 @@ packages:
       three-mesh-bvh: '>=0.9.17'
       xatlas-web: ^0.1.0
 
+  three-gpu-pathtracer@0.0.30:
+    resolution: {integrity: sha512-TjzSu5Q68chKLDFxJ435lrzIHdzLblpNvg2z2IdUBkCZWhsN/oPOQ/wZIBncKAF7IbyULeq/0fTHaUimbM6J6A==}
+    peerDependencies:
+      '@react-three/fiber': ^9.0.0
+      react: ^19.0.0
+      three: '>=0.187.0'
+      three-mesh-bvh: '>=0.10.0'
+    peerDependenciesMeta:
+      '@react-three/fiber':
+        optional: true
+      react:
+        optional: true
+
+  three-mesh-bvh@0.10.0:
+    resolution: {integrity: sha512-QHKCD67pgd7YkAcPa4rvuPJjeUm1shFKcFSW8QqnJ0t2uhwi+yyadLpDWI8t0VQsivfFjhVCYvf6rVk9Z0R1gQ==}
+    peerDependencies:
+      three: '>= 0.159.0'
+
   three-mesh-bvh@0.9.17:
     resolution: {integrity: sha512-uU2DNnTHsMcrsAM1kiLXEeLx4JNsPLayLTPE5Rf7exbFRuQYEifS4DhGEA+lDiU8/7mID1PsE9sH8i6p5prZSg==}
     peerDependencies:
@@ -452,11 +476,20 @@ snapshots:
 
   source-map-js@1.2.1: {}
 
-  three-gpu-pathtracer@0.0.28(three-mesh-bvh@0.9.17(three@0.187.0))(three@0.187.0)(xatlas-web@0.1.0):
+  three-gpu-pathtracer@0.0.28(three-mesh-bvh@0.10.0(three@0.187.0))(three@0.187.0)(xatlas-web@0.1.0):
     dependencies:
       three: 0.187.0
-      three-mesh-bvh: 0.9.17(three@0.187.0)
+      three-mesh-bvh: 0.10.0(three@0.187.0)
       xatlas-web: 0.1.0
+
+  three-gpu-pathtracer@0.0.30(three-mesh-bvh@0.10.0(three@0.187.0))(three@0.187.0):
+    dependencies:
+      three: 0.187.0
+      three-mesh-bvh: 0.10.0(three@0.187.0)
+
+  three-mesh-bvh@0.10.0(three@0.187.0):
+    dependencies:
+      three: 0.187.0
 
   three-mesh-bvh@0.9.17(three@0.187.0):
     dependencies:

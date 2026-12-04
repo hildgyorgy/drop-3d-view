@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - three-gpu-pathtracer@0.0.30

@@ -10,6 +10,8 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 **Problem:** experimental renderer capabilities, images and device stability differ. **Decision:** one shared UI/module contract, public AUTO/WebGL, explicit debug WebGPU selection. A WebGPU-only app is a future goal, not the current release policy. Require broad support, material/lighting checks and stability evidence before promotion; preserve WebGL path tracing during upstream API migration.
 
+**2026-12-04:** upgrade the debug WebGPU path tracer to 0.0.30 and BVH 0.10.0 on the shared Three.js r187 pin. The upstream release removed the WebGL tracer, so the WebGL build resolves the existing 0.0.28 and BVH 0.9.17 through separate aliases. Treat r188 as a separate raster/lighting evaluation. On the tested macOS WebKit runner, the wavefront path stalled at zero samples on the demo. Use the megakernel on Safari-detected browsers and rerun the real-adapter demo check before revisiting the workaround.
+
 ## Native extension connection
 
 **Problem:** direct HTTPS-page → HTTP-loopback access is browser/permission dependent; asking architects to manage a separate server is poor UX. **Decision:** detect the companion extension and use Native Messaging with explicit native approval. The native relay may use its own loopback HTTP service; the web page does not. SAVE A RENDER SCENE remains the file-based alternative. Do not revive the retired direct HTTP selector from historical documentation.

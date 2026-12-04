@@ -1,6 +1,6 @@
 # Current project status
 
-**Reviewed: 2026-12-04.** Application **2.0.0**. Runtime baseline at the start of this documentation cleanup: **`c1f66f4` (`shadow`, 2026-11-29)**, clean `main` matching the local `origin/main` tracking ref. This does not independently verify the live GitHub Pages deployment or a newly fetched remote state.
+**Reviewed: 2026-12-04.** Application **2.0.0**. The WebGPU tracer update was built and checked locally. Live GitHub Pages deployment is unverified.
 
 ## Implemented and established
 
@@ -12,7 +12,7 @@
 
 ## Implemented but experimental / bounded
 
-- WebGPU raster/path-tracer adapters and debug tuning. Public AUTO remains WebGL; no blanket browser/device or image-parity claim.
+- WebGPU raster/path-tracer adapters and debug tuning. The debug WebGPU build uses Three.js r187, tracer 0.0.30 and BVH 0.10.0. Public AUTO uses the existing WebGL build.
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
 - ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF; GLASS LIGHT dormant/hidden.
 - TAPE MEASURE: one 3D segment, no snapping, source-scale dependent, not exported/persisted across model/backend changes. Real mobile interaction needs further checking.
@@ -20,8 +20,8 @@
 
 ## Known limitations and open questions
 
-1. **Physical glass:** opacity-shadow improvements in pinned tracer 0.0.28 do not establish full transmission/IOR shadow transport. ARCH GLASS is an approximation. Do not silently downgrade physical glass.
-2. **WebGPU adapter parity:** fixed 6/10 bounce setup and synchronous scene capture do not implement every WebGL imported-target/worker feature. There is no in-app OIDN. See [rendering](RENDERING.md).
+1. **Physical glass:** WebGPU tracer 0.0.30 still uses opacity to attenuate ordinary shadow rays. Full transmission/IOR shadow transport remains open and ARCH GLASS is an approximation. Preserve authored physical glass.
+2. **WebGPU adapter parity:** asynchronous BVH workers are available. The fixed 6/10 bounce setup lacks WebGL imported-target parity and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
 3. **Memory/stability:** large-model/long-run memory behavior is not resolved by upstream release notes. A prior parallel GPU run produced Metal `Impacting Interactivity` device loss; recovery worked, but long-run stability is not certified.
 4. **Safari visuals:** targeted checks have passed, but a full representative LACQUERED/glass/PMREM/sphere/UV/fixed-Retina-frame parity matrix remains uncompleted. Distinguish real Safari from Playwright WebKit.
 5. **Texture mapping:** box projection can seam on curves; occupied UV1 and shared geometry needing incompatible meter UVs are refused. Mixed-channel WebGL tracing merits visual tests. Anti-tiling and explicit texture-memory policy are deferred.
@@ -33,17 +33,17 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
-| **2026-12-04, this cleanup** | Current source/docs/manifests and read-only sibling interface docs reviewed; **163/163 unit tests passed**. Checked 50 local Markdown link targets across 15 files: none missing. README licensing and third-party/contact text preserved exactly; changes limited to Markdown files. No runtime, asset, dependency or sibling-repo changes. |
+| **2026-12-04, WebGPU tracer 0.0.30** | Both public builds produced locally, with byte-identical tracked WebGL assets. **163 unit / 7 WebKit smoke checks passed**, with a required WebGPU adapter, worker cancellation on model replacement, progressive samples, pause/resume and renderer handoff. Inspected raster and early tracer frames for both demos in WebKit and a wavefront tracer frame in Chromium. Exercised ARCH GLASS in both browsers on an Apple GPU. |
 | 2026-11-29, prior shadow change | 163 unit / 7 browser smoke checks passed. WebKit/WebGPU image pixels confirmed model-region darkening without backdrop changes; OFF/ON restored the 150% model-region image; mode changes and SAVE/RESET checked. Not a real-Safari/all-device certification. |
 | 2026-11-28, prior layer fix | Real-adapter WebKit smoke checked FILE interaction and path-tracer progress; 163 units passed. Filtered canvas ordering fixed. |
 | 2026-11-12, prior bridge check | Live Safari paced resend reached the native app and began Blender 5.3.0 rendering. This confirms that specific path/run, not all native versions or Blender compatibility. |
 
-This documentation-only pass did **not** rerun GPU/browser renders, Blender/native packaging, exporter builds, live-site deployment checks or a current-upstream release survey. It did not rebuild the tracked renderer packages. Existing generated builds are tested by the unit asset checks; test success alone does not establish a fresh visual comparison.
+Real Safari, mobile, full visual parity, long-run stability and deployment remain unverified for the new tracer.
 
 ## Continue from a new session
 
 1. Read [AGENTS.md](../AGENTS.md), this page and only the relevant topic docs.
 2. Inspect Git status and actual source; preserve unrelated changes. Treat the runtime baseline above as dated, not a substitute for checking HEAD.
-3. Choose the next task from the user's request; there is no active feature implementation after this cleanup. [ROADMAP](ROADMAP.md) separates agreed direction from deferred candidates.
+3. Keep the WebGPU upgrade in the debug view. Three.js r188 and renderer promotion are separate follow-up decisions in [ROADMAP](ROADMAP.md).
 4. For renderer work, use the verification matrix in [RENDERING](RENDERING.md). For interchange, start with [IMPORT_EXPORT](IMPORT_EXPORT.md) and its source validators.
 5. Close a significant task by updating the affected topic/status/decision documents. Keep `PROJECT_HANDOFF.md` a short index, not another growing journal.

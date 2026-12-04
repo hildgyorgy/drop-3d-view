@@ -1,6 +1,7 @@
 // Adapter for the full viewer's PATH TRACER control on the WebGPU branch.
 import * as THREE from "three";
 import { WebGPUPathTracer } from "three-gpu-pathtracer/src/webgpu/WebGPUPathTracer.js";
+import { GenerateMeshBVHWorker } from "three-mesh-bvh/worker";
 import { countArchitecturalGlassMeshes, withArchitecturalGlass } from "../js/view/architectural-glass.js";
 import { State } from "../js/core/state.js";
 import { scene, renderer, hemi, sun, getWebGpuPreviewEnvironment, syncWebGpuEnvironmentToSun } from "../js/core/scene.js";
@@ -12,9 +13,8 @@ import { getEnvironmentSource } from "../js/core/environment-source.js";
 import { loadEnvironmentTexture } from "../js/core/environment-texture.js";
 
 let environmentUrl = null;
-// The WebGPU preview background is HDR-scaled above 1. The path tracer packs
-// scene.background into an 8-bit texture, where that value wraps to dark gray.
-// Use the page's own background colour instead of a separate sky colour.
+// Keep the tracer's existing neutral background while testing 0.0.30.
+// The HDR-scaled raster background has separate calibration.
 const pageBackground = getComputedStyle(document.documentElement)
   .getPropertyValue("--bg").trim() || "#efefed";
 const photoBackground = new THREE.Color(pageBackground);
@@ -56,8 +56,7 @@ function captureTracerScene(capture) {
 
 function updateTracerMaterials() {
   captureTracerScene(() => {
-    // In 0.0.28 object shadow visibility is captured by updateTransforms,
-    // not updateMaterials. Refresh both under the temporary override.
+    // Object shadow visibility is captured by updateTransforms.
     tracer.updateTransforms();
     tracer.updateMaterials();
   });
@@ -100,10 +99,14 @@ function lockCamera(locked) {
   if (!locked) disabledBeforeTrace.clear();
 }
 
-async function getEnvironment() {
+async function getEnvironment(token) {
   const source = getEnvironmentSource();
   if (environment && environmentUrl === source.url) return environment;
   const { texture, sunDirection } = await loadEnvironmentTexture(source);
+  if (token !== activation) {
+    texture.dispose();
+    return null;
+  }
   sourceSun = sunDirection;
   environment?.dispose();
   environment = texture;
@@ -116,7 +119,7 @@ function rotateEnvironment() {
   scene.environmentRotation.setFromQuaternion(
     new THREE.Quaternion().setFromUnitVectors(sourceSun, getSunDirectionFromControls())
   );
-  tracer?.updateEnvironment();
+  if (!preparing) tracer?.updateEnvironment();
 }
 
 function restorePreview() {
@@ -160,7 +163,7 @@ async function activate() {
   previewEnvironmentIntensity = scene.environmentIntensity;
   previewEnvironmentRotation = scene.environmentRotation.clone();
   try {
-    const loadedEnvironment = await getEnvironment();
+    const loadedEnvironment = await getEnvironment(token);
     if (token !== activation || !State.model) return;
     // HDR loading can finish after a model change or a cancelled activation.
     // Only the still-current request may replace the preview environment.
@@ -177,35 +180,49 @@ async function activate() {
         color: photoBackground, roughness: 0.94, metalness: 0, side: THREE.DoubleSide
       });
     }
-    const next = new WebGPUPathTracer(renderer);
+    const next = tracer = new WebGPUPathTracer(renderer);
+    // The 0.0.30 wavefront kernel stalled on the WebKit demo smoke check.
+    if (document.documentElement.classList.contains("safari-contrast-fallback"))
+      next.useMegakernel(true);
+    next.setBVHWorker(GenerateMeshBVHWorker);
+    next.adaptiveFrameBudget = false; // The r187 preview renderer does not enable timestamp tracking.
     next.maxBounces = 6;
     next.maxTransparentBounces = 10;
     next.filterGlossyFactor = 0.35;
     next.multipleImportanceSampling = true;
     next.renderDelay = 90;
     next.minSamples = 1;
-    next.lowResScale = 0.25;
     next.renderScale = 1;
-    setStatus("PATH TRACER · preparing scene…");
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    if (token !== activation) { next.dispose(); return; }
-    captureTracerScene(() => next.setScene(scene, State.camera));
-    tracer = next;
-    resetSampleCounts();
-    dirty = false;
-    setStatus("PATH TRACER · refining image…");
+    await prepareTracerScene(next, token);
   } catch (error) {
-    if (token !== activation) return;
-    console.error("WebGPU path tracer failed", error);
-    deactivatePhoto1({ restoreStatus: false });
-    setStatus(`PATH TRACER COULD NOT START: ${error.message}`);
-  } finally {
-    if (token === activation) {
-      preparing = false;
-      photo1Button.removeAttribute("aria-busy");
-      updateArchitecturalGlassButton();
-    }
+    reportTracerFailure(error, token);
   }
+}
+
+function reportTracerFailure(error, token) {
+  if (token !== activation) return;
+  console.error("WebGPU path tracer failed", error);
+  deactivatePhoto1({ restoreStatus: false });
+  setStatus(`PATH TRACER COULD NOT PREPARE SCENE: ${error.message}`);
+}
+
+async function prepareTracerScene(current, token) {
+  preparing = true;
+  dirty = false;
+  resetSampleCounts();
+  photo1Button.setAttribute("aria-busy", "true");
+  updateArchitecturalGlassButton();
+  setStatus("PATH TRACER · preparing scene…");
+  await current.setScene(scene, State.camera);
+  if (token !== activation) return;
+  // Capture the override only after the async BVH build, before the next
+  // sample. Export and raster always see the original mesh flags.
+  if (architecturalGlassDebug && architecturalGlassEnabled)
+    captureTracerScene(() => current.updateTransforms());
+  preparing = false;
+  photo1Button.removeAttribute("aria-busy");
+  updateArchitecturalGlassButton();
+  setStatus("PATH TRACER · refining image…");
 }
 
 photo1Button?.addEventListener("click", () => {
@@ -221,6 +238,9 @@ photo1Button?.addEventListener("click", () => {
 export function deactivatePhoto1({ restoreStatus = true } = {}) {
   if (!State.pathTracerActive && !tracer) return;
   ++activation;
+  // In the pinned 0.0.30, dispose() does not cancel an in-flight setScene().
+  // Cancel the scene build first so it cannot install resources after disposal.
+  tracer?._sceneAbortController.abort();
   tracer?.dispose();
   tracer = null;
   preparing = false;
@@ -238,7 +258,7 @@ export function invalidatePhoto1Scene() {
   if (tracer) { dirty = true; paused = false; tracer.pause = false; setButton(); }
 }
 export function updatePhoto1Lights() {
-  if (tracer) { tracer.updateLights(); paused = false; tracer.pause = false; setButton(); }
+  if (tracer && !preparing) { tracer.updateLights(); paused = false; tracer.pause = false; setButton(); }
 }
 export function updatePhoto1Availability() {
   if (!photo1Button) return;
@@ -261,9 +281,9 @@ export function pausePhotoRender(value) {
   tracer.pause = value;
   setButton();
 }
-export function resizePhoto1() { tracer?.updateCamera(); }
+export function resizePhoto1() { if (!preparing) tracer?.updateCamera(); }
 export function getPhoto1Stats() {
-  return State.pathTracerActive ? { preparing, compiling: false, paused, samples } : null;
+  return State.pathTracerActive ? { preparing, compiling: tracer?.compiling ?? false, paused, samples } : null;
 }
 export function renderPhoto1() {
   if (!State.pathTracerActive) return false;
@@ -272,8 +292,9 @@ export function renderPhoto1() {
   // directional ShadowNode without a depth texture for one frame.
   if (!tracer || preparing) return true;
   if (dirty) {
-    captureTracerScene(() => tracer.setScene(scene, State.camera));
-    dirty = false; resetSampleCounts();
+    const token = activation;
+    prepareTracerScene(tracer, token).catch(error => reportTracerFailure(error, token));
+    return true;
   }
   if (!paused) tracer.renderSample();
   const now = performance.now();
@@ -294,7 +315,7 @@ sunAngle?.addEventListener("input", () => { if (tracer) rotateEnvironment(); });
 sunHeight?.addEventListener("input", () => { if (tracer) rotateEnvironment(); });
 transparency?.addEventListener("input", () => {
   if (tracer) queueMicrotask(() => {
-    if (!tracer) return;
+    if (!tracer || preparing) return;
     updateTracerMaterials();
     resetSampleCounts();
   });
