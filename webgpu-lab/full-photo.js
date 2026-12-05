@@ -20,6 +20,7 @@ const pageBackground = getComputedStyle(document.documentElement)
 const photoBackground = new THREE.Color(pageBackground);
 const architecturalGlassButton = document.querySelector("#architecturalGlassButton");
 const architecturalGlassDebug = new URLSearchParams(location.search).get("rendererDebug") === "1";
+const DESKTOP_MEGAKERNEL_FRAME_BUDGET = 500_000;
 let architecturalGlassEnabled = false;
 let sampleGeneration = 0;
 let tracer = null;
@@ -182,8 +183,13 @@ async function activate() {
     }
     const next = tracer = new WebGPUPathTracer(renderer);
     // The 0.0.30 wavefront kernel stalled on the WebKit demo smoke check.
-    if (document.documentElement.classList.contains("safari-contrast-fallback"))
+    if (document.documentElement.classList.contains("safari-contrast-fallback")) {
       next.useMegakernel(true);
+      // Larger tiles improve desktop throughput. Keep the upstream budget
+      // on touch devices, where the higher GPU load has not been measured.
+      if (navigator.maxTouchPoints === 0)
+        next.frameBudget = DESKTOP_MEGAKERNEL_FRAME_BUDGET;
+    }
     next.setBVHWorker(GenerateMeshBVHWorker);
     next.adaptiveFrameBudget = false; // The r187 preview renderer does not enable timestamp tracking.
     next.maxBounces = 6;

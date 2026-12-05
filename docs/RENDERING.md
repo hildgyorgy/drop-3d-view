@@ -56,6 +56,10 @@ WebGPU (`full-photo.js`) uses the 0.0.30 asynchronous `setScene` API and builds 
 
 The Safari browser check selects the 0.0.30 megakernel. The default wavefront kernel stalled at zero samples in the December 4 WebKit demo check, which progressed with the megakernel at the same viewer settings.
 
+The desktop Safari path uses a 500,000-pixel megakernel frame budget. Touch devices keep the upstream 250,000 budget, and the Chromium wavefront configuration is unchanged. The budget changes how many pixels a render step covers. Canvas resolution, sample targets and bounce counts stay fixed.
+
+On 2026-12-05, separate eight-second accumulation windows on macOS Playwright WebKit with an Apple GPU, a 3456×2168 render buffer and ARCH GLASS off measured **1.70 → 2.89 samples/s** for `demo_house` and **1.71 → 2.99 samples/s** for `demo_house_2` at 250,000 → 500,000. The 95th-percentile animation frame interval stayed at about 18–19 ms. At 750,000, the second demo improved but the first fell to 1.26 samples/s with a 69 ms 95th-percentile interval. Keep the 500,000 setting until broader native Safari and sustained tests support a different choice.
+
 SAVE IMAGE is currently a debug WebGL feature: repaint/export the accumulated full-resolution result without adding samples or UI. `.dvrender` export captures a new scene for another render, not continuation of that image.
 
 ## Glass, workarounds and their limits

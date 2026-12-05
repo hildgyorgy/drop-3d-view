@@ -1,6 +1,6 @@
 # Current project status
 
-**Reviewed: 2026-12-04.** Application **2.0.0**. The WebGPU tracer update was built and checked locally. Live GitHub Pages deployment is unverified.
+**Reviewed: 2026-12-05.** Application **2.0.0**. The WebGPU tracer update and desktop megakernel tuning were built and checked locally. Live GitHub Pages deployment is unverified.
 
 ## Implemented and established
 
@@ -13,6 +13,7 @@
 ## Implemented but experimental / bounded
 
 - WebGPU raster/path-tracer adapters and debug tuning. The debug WebGPU build uses Three.js r187, tracer 0.0.30 and BVH 0.10.0. Public AUTO uses the existing WebGL build.
+- Desktop Safari's debug megakernel uses a 500,000-pixel frame budget. The two short WebKit demo checks showed a 71–75% increase in accumulation rate. Native Safari and sustained performance remain to be verified.
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
 - ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF; GLASS LIGHT dormant/hidden.
 - TAPE MEASURE: one 3D segment, no snapping, source-scale dependent, not exported/persisted across model/backend changes. Real mobile interaction needs further checking.
