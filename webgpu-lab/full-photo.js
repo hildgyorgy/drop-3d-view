@@ -19,8 +19,21 @@ const pageBackground = getComputedStyle(document.documentElement)
   .getPropertyValue("--bg").trim() || "#efefed";
 const photoBackground = new THREE.Color(pageBackground);
 const architecturalGlassButton = document.querySelector("#architecturalGlassButton");
-const architecturalGlassDebug = new URLSearchParams(location.search).get("rendererDebug") === "1";
+const rendererDebug = new URLSearchParams(location.search).get("rendererDebug") === "1";
+const safari = document.documentElement.classList.contains("safari-contrast-fallback");
+const desktopSafari = safari && navigator.maxTouchPoints === 0;
+const kernelStorageKey = "drop-view-path-tracer-kernel";
 const DESKTOP_MEGAKERNEL_FRAME_BUDGET = 500_000;
+const DESKTOP_WAVEFRONT_FRAME_BUDGET = 750_000;
+let kernel = safari ? "megakernel" : "wavefront";
+if (rendererDebug) {
+  try {
+    const savedKernel = localStorage.getItem(kernelStorageKey);
+    if (savedKernel === "wavefront" || savedKernel === "megakernel") kernel = savedKernel;
+  } catch {
+    // The browser can block local storage. The picker still works for this page.
+  }
+}
 let architecturalGlassEnabled = false;
 let sampleGeneration = 0;
 let tracer = null;
@@ -52,7 +65,7 @@ function resetSampleCounts() {
 
 function captureTracerScene(capture) {
   return withArchitecturalGlass(State.model,
-    architecturalGlassDebug && architecturalGlassEnabled, capture);
+    rendererDebug && architecturalGlassEnabled, capture);
 }
 
 function updateTracerMaterials() {
@@ -65,7 +78,7 @@ function updateTracerMaterials() {
 
 function updateArchitecturalGlassButton() {
   if (!architecturalGlassButton) return;
-  architecturalGlassButton.hidden = !architecturalGlassDebug || !State.pathTracerActive;
+  architecturalGlassButton.hidden = !rendererDebug || !State.pathTracerActive;
   const count = countArchitecturalGlassMeshes(State.model);
   architecturalGlassButton.disabled = !tracer || preparing || !count;
   architecturalGlassButton.textContent = `ARCH GLASS · ${architecturalGlassEnabled ? "ON" : "OFF"}`;
@@ -182,14 +195,13 @@ async function activate() {
       });
     }
     const next = tracer = new WebGPUPathTracer(renderer);
-    // The 0.0.30 wavefront kernel stalled on the WebKit demo smoke check.
-    if (document.documentElement.classList.contains("safari-contrast-fallback")) {
-      next.useMegakernel(true);
-      // Larger tiles improve desktop throughput. Keep the upstream budget
-      // on touch devices, where the higher GPU load has not been measured.
-      if (navigator.maxTouchPoints === 0)
-        next.frameBudget = DESKTOP_MEGAKERNEL_FRAME_BUDGET;
-    }
+    if (kernel === "megakernel") next.useMegakernel(true);
+    // The desktop Safari profiles were measured separately for each kernel.
+    // Touch devices and other browsers use the library's frame budget.
+    if (desktopSafari)
+      next.frameBudget = kernel === "megakernel"
+        ? DESKTOP_MEGAKERNEL_FRAME_BUDGET
+        : DESKTOP_WAVEFRONT_FRAME_BUDGET;
     next.setBVHWorker(GenerateMeshBVHWorker);
     next.adaptiveFrameBudget = false; // The r187 preview renderer does not enable timestamp tracking.
     next.maxBounces = 6;
@@ -223,7 +235,7 @@ async function prepareTracerScene(current, token) {
   if (token !== activation) return;
   // Capture the override only after the async BVH build, before the next
   // sample. Export and raster always see the original mesh flags.
-  if (architecturalGlassDebug && architecturalGlassEnabled)
+  if (rendererDebug && architecturalGlassEnabled)
     captureTracerScene(() => current.updateTransforms());
   preparing = false;
   photo1Button.removeAttribute("aria-busy");
@@ -327,7 +339,7 @@ transparency?.addEventListener("input", () => {
   });
 });
 architecturalGlassButton?.addEventListener("click", () => {
-  if (!architecturalGlassDebug || !tracer || preparing || !countArchitecturalGlassMeshes(State.model)) return;
+  if (!rendererDebug || !tracer || preparing || !countArchitecturalGlassMeshes(State.model)) return;
   const previous = architecturalGlassEnabled;
   architecturalGlassEnabled = !previous;
   try {
@@ -343,5 +355,36 @@ architecturalGlassButton?.addEventListener("click", () => {
     setStatus(`ARCH GLASS COULD NOT UPDATE: ${error.message}`);
   }
 });
+
+const kernelPicker = document.querySelector("#pathTracerKernelPicker");
+if (rendererDebug && kernelPicker) {
+  const buttons = [...kernelPicker.querySelectorAll("[data-path-tracer-kernel]")];
+  const updateSelection = () => buttons.forEach(button => {
+    const selected = button.dataset.pathTracerKernel === kernel;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  kernelPicker.hidden = false;
+  document.querySelector("#aboutMenu")?.classList.add("has-renderer-picker");
+  updateSelection();
+
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      const selected = button.dataset.pathTracerKernel;
+      if (selected === kernel) return;
+      kernel = selected;
+      updateSelection();
+      try {
+        localStorage.setItem(kernelStorageKey, kernel);
+      } catch {
+        // Keep the new kernel for this page even when persistence is blocked.
+      }
+      if (State.pathTracerActive) {
+        deactivatePhoto1({ restoreStatus: false });
+        void activate();
+      }
+    });
+  }
+}
 updatePhoto1Availability();
 setButton();

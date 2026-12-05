@@ -12,7 +12,7 @@ Source baseline: **2026-12-04**; library behavior below refers to the pinned pac
 | WebGPU path tracer | Experimental adapter; not declared visually equivalent to WebGL/Cycles |
 | Blender/Cycles | Native companion final render, not browser execution |
 
-Ordinary URL and AUTO always choose WebGL. `?rendererDebug=1` initially selects WebGPU unless a valid manual AUTO/WEBGL/WEBGPU choice was saved. Explicit WebGPU requires `navigator.gpu`; without it, startup offers a recoverable error/selection path rather than silently pretending to use WebGPU. Touchscreen/viewport width does not choose the renderer.
+Ordinary URLs use WebGL. `?rendererDebug=1` requires WebGPU and reports a startup error if it is unavailable. The debug info panel chooses the path tracer kernel while keeping the WebGPU raster preview.
 
 Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. WebGL uses **three-gpu-pathtracer 0.0.28** and **three-mesh-bvh 0.9.17** through Vite's WebGL aliases. The debug WebGPU graph uses **tracer 0.0.30** and **BVH 0.10.0**. The tracer's browser BVH traversal is shader-based; using WebGPU does not itself mean direct hardware RT-unit access.
 
@@ -54,13 +54,13 @@ WebGL (`js/view/photo1.js`) builds the BVH asynchronously in a cancellable worke
 
 WebGPU (`full-photo.js`) uses the 0.0.30 asynchronous `setScene` API and builds missing geometry BVHs in workers. The adapter aborts the pinned tracer's pending build before disposal and ignores results from stale activations. It retains the full canvas resolution and the fixed 6/10 bounce setup. Adaptive frame budgeting is off with the viewer's r187 renderer, which does not enable GPU timestamp tracking. Imported target parity, in-app OIDN, large-scene memory and long-run stability remain open.
 
-The Safari browser check selects the 0.0.30 megakernel. The default wavefront kernel stalled at zero samples in the December 4 WebKit demo check, which progressed with the megakernel at the same viewer settings.
+The kernel picker remembers the last explicit choice in local storage. With a fresh profile, Safari uses Megakernel and other browsers use Wavefront. A switch during tracing restarts accumulation in place and retains the model, camera and viewer edits. The December 4 WebKit wavefront stall could not be reproduced in subsequent WebKit and native Safari 27.2 runs.
 
-The desktop Safari path uses a 500,000-pixel megakernel frame budget. Touch devices keep the upstream 250,000 budget, and the Chromium wavefront configuration is unchanged. The budget changes how many pixels a render step covers. Canvas resolution, sample targets and bounce counts stay fixed.
+Desktop Safari uses a 500,000 megakernel or 750,000 wavefront frame budget. Both kernels use the library's 250,000 budget on other browsers and touch devices. The budget changes how much work a render step covers. Canvas resolution, sample targets and bounce counts stay fixed.
 
 On 2026-12-05, separate eight-second accumulation windows on macOS Playwright WebKit with an Apple GPU, a 3456×2168 render buffer and ARCH GLASS off measured **1.70 → 2.89 samples/s** for `demo_house` and **1.71 → 2.99 samples/s** for `demo_house_2` at 250,000 → 500,000. The 95th-percentile animation frame interval stayed at about 18–19 ms. At 750,000, the second demo improved but the first fell to 1.26 samples/s with a 69 ms 95th-percentile interval. Keep the 500,000 setting until broader native Safari and sustained tests support a different choice.
 
-SAVE IMAGE is currently a debug WebGL feature: repaint/export the accumulated full-resolution result without adding samples or UI. `.dvrender` export captures a new scene for another render, not continuation of that image.
+The former WebGL debug SAVE IMAGE control is unavailable in the WebGPU-only debug view. `.dvrender` export captures a new scene for another render, not continuation of the accumulated image.
 
 ## Glass, workarounds and their limits
 
@@ -77,6 +77,6 @@ SAVE IMAGE is currently a debug WebGL feature: repaint/export the accumulated fu
 
 ## Verification and release discipline
 
-Use the shared demos plus a textured/lacquered model, clear-glass interior, mixed alpha cutouts, curved meter-UV surface and fixed-size orthographic package. Check normal and debug views separately, WebGL and WebGPU, and real Safari where relevant. Include Workbench sphere, pause/resume, controls after load, backend handoff, shadow toggle/mode transitions and fixed/Retina image framing.
+Use the shared demos plus a textured/lacquered model, clear-glass interior, mixed alpha cutouts, curved meter-UV surface and fixed-size orthographic package. Check normal WebGL and debug WebGPU separately, and real Safari where relevant. Include Workbench sphere, pause/resume, controls after load, live kernel switching, device recovery, shadow toggle/mode transitions and fixed/Retina image framing.
 
 Historical WebKit GPU/image checks and current test scope are in [STATUS](STATUS.md). Browser-render comparisons, installed native-app compatibility and long-running memory tests are distinct from a successful build or unit suite. Upstream adoption must preserve the existing WebGL path even if a future package removes its WebGL tracer; see [roadmap](ROADMAP.md).

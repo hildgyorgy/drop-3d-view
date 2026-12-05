@@ -108,12 +108,11 @@
                     RENDER WITH BLENDER
                   </button>
                 </div>
-                <div id="rendererPicker" class="renderer-picker" hidden>
-                  <span>RENDERER</span>
-                  <div role="group" aria-label="Renderer backend">
-                    <button type="button" data-renderer-mode="auto">AUTO</button>
-                    <button type="button" data-renderer-mode="webgpu">WEBGPU</button>
-                    <button type="button" data-renderer-mode="webgl">WEBGL</button>
+                <div id="pathTracerKernelPicker" class="renderer-picker" hidden>
+                  <span>PATH TRACER KERNEL</span>
+                  <div role="group" aria-label="Path tracer kernel">
+                    <button type="button" data-path-tracer-kernel="wavefront" aria-pressed="false">WAVEFRONT</button>
+                    <button type="button" data-path-tracer-kernel="megakernel" aria-pressed="false">MEGAKERNEL</button>
                   </div>
                 </div>
                 <div id="designCreditsBlock" class="design-credits" hidden>
@@ -504,7 +503,7 @@
       // two-port development comparison still imports source modules instead.
       if (!["8001", "8002"].includes(location.port)) {
         window.__DROP_VIEW_RENDERER_PACKAGES__ = {
-          webgpu: "renderers/webgpu/main.js?v=pathtracer-30-2",
+          webgpu: "renderers/webgpu/main.js?v=pathtracer-kernels-1",
           webgl: "renderers/webgl/main.js?v=architectural-glass-1"
         };
       }
@@ -584,6 +583,6 @@
         </section>
       </div>
     </dialog>
-    <script type="module" src="js/core/renderer-bootstrap.js?v=architectural-glass-1"></script>
+    <script type="module" src="js/core/renderer-bootstrap.js?v=pathtracer-kernels-1"></script>
   </body>
 </html>

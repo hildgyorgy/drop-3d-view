@@ -8,9 +8,11 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 ## Keep WebGL while developing WebGPU
 
-**Problem:** experimental renderer capabilities, images and device stability differ. **Decision:** one shared UI/module contract, public AUTO/WebGL, explicit debug WebGPU selection. A WebGPU-only app is a future goal, not the current release policy. Require broad support, material/lighting checks and stability evidence before promotion; preserve WebGL path tracing during upstream API migration.
+**Problem:** experimental renderer capabilities, images and device stability differ. **Decision:** use one shared UI/module contract. The normal view uses WebGL and the debug view requires WebGPU. Require broad support, material/lighting checks and stability evidence before promotion; preserve normal-view WebGL path tracing during upstream API migration.
 
 **2026-12-04:** upgrade the debug WebGPU path tracer to 0.0.30 and BVH 0.10.0 on the shared Three.js r187 pin. The upstream release removed the WebGL tracer, so the WebGL build resolves the existing 0.0.28 and BVH 0.9.17 through separate aliases. Treat r188 as a separate raster/lighting evaluation. On the tested macOS WebKit runner, the wavefront path stalled at zero samples on the demo. Use the megakernel on Safari-detected browsers and rerun the real-adapter demo check before revisiting the workaround.
+
+**2026-12-05:** native Safari 27.2 ran both kernels in a short demo check. Retain the Safari megakernel default and expose Wavefront as an explicit debug choice until there is broader stability evidence. Kernel switching discards samples and keeps the loaded scene in place.
 
 ## Native extension connection
 

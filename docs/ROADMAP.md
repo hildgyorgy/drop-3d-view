@@ -5,7 +5,7 @@ Last reconciled **2026-12-04**. This is a distinction between direction, candida
 ## Agreed direction
 
 - Preserve the fast browser presentation tool and one shared UI.
-- Keep public AUTO/WebGL while WebGPU is brought to adequate compatibility, visual behavior and stability. An eventual unified WebGPU app is the desired direction, not an authorized immediate switch.
+- Keep the normal WebGL view while WebGPU is brought to adequate compatibility, visual behavior and stability. The WebGPU-only debug view supports testing both path tracer kernels.
 - Keep button-driven in-app path tracing and scene save/open. Final unattended rendering belongs to the separate native companion.
 - Keep the flattened `.dvrender` workflow, applied GLB editing and native browser-extension connection.
 

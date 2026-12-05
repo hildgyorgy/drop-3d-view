@@ -7,7 +7,6 @@ const modelPath = fileURLToPath(new URL("../demo/demo_house_2.glb", import.meta.
 
 test("Workbench classifies dropped maps, accepts manual roles and exports DX normals with ARM AO", async ({ page }) => {
   const backend = process.env.DVR_TEST_RENDERER ?? "webgl";
-  await page.addInitScript(mode => localStorage.setItem("drop-view-renderer-mode", mode), backend);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
@@ -110,7 +109,6 @@ test("Workbench classifies dropped maps, accepts manual roles and exports DX nor
 
 test("Workbench converts a surface to clean physical glass and back, with export and undo", async ({ page }) => {
   const backend = process.env.DVR_TEST_RENDERER ?? "webgl";
-  await page.addInitScript(mode => localStorage.setItem("drop-view-renderer-mode", mode), backend);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => {
@@ -199,7 +197,7 @@ async function expectVisibleCanvas(page) {
   expect(screenshot.byteLength).toBeGreaterThan(20_000);
 }
 
-test("normal view uses WebGL and a fresh debug view selects WebGPU", async ({ page }) => {
+test("debug uses WebGPU and switches path tracer kernels without reloading", async ({ page }) => {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => {
@@ -210,19 +208,23 @@ test("normal view uses WebGL and a fresh debug view selects WebGPU", async ({ pa
   await page.reload();
   await page.setInputFiles("#fileInput", modelPath);
   await expect(page.locator("#photo1Button")).toHaveAttribute("title", "Progressive path tracing");
-  await expect(page.locator("#rendererPicker")).toBeHidden();
-  await expectVisibleCanvas(page);
+  await expect(page.locator("#pathTracerKernelPicker")).toBeHidden();
+  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
 
   const webGpuAvailable = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
   if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(webGpuAvailable).toBe(true);
-  await page.evaluate(() => localStorage.removeItem("drop-view-renderer-mode"));
+  await page.evaluate(() => localStorage.setItem("drop-view-renderer-mode", "webgl"));
   await page.goto("/?rendererDebug=1");
-  await page.locator("#aboutButton").click();
-  await expect(page.locator('[data-renderer-mode="webgpu"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-renderer-mode]')).toHaveCount(0);
   if (webGpuAvailable) {
+    await page.locator("#aboutButton").click();
+    const megakernel = page.locator('[data-path-tracer-kernel="megakernel"]');
+    const wavefront = page.locator('[data-path-tracer-kernel="wavefront"]');
+    await expect(megakernel).toHaveAttribute("aria-pressed", "true");
     await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#photo1Button")).toHaveAttribute("title", /WebGPU path tracing/);
     await expect(page.locator("#photo1Button")).toBeEnabled();
-    await expectVisibleCanvas(page);
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
     // Non-neutral tuning creates a canvas stacking context. Controls must
     // remain above it after the start screen releases the adaptive UI's z-index.
     await page.locator("#openAgain").click();
@@ -258,47 +260,48 @@ test("normal view uses WebGL and a fresh debug view selects WebGPU", async ({ pa
     await expect(page.locator("#photo1Button")).toHaveText("RESUME");
     await page.locator("#photo1Button").click();
     await expect(page.locator("#photo1Button")).toHaveText("PAUSE");
-  } else {
-    test.info().annotations.push({ type: "WebGPU", description: "No adapter: checked default selection; GPU render requires a capable browser." });
-  }
 
-  if (!await page.locator("#aboutMenu").isVisible()) await page.locator("#aboutButton").click();
-  const reloaded = page.waitForEvent("load");
-  await page.locator('[data-renderer-mode="webgl"]').click();
-  await reloaded;
-  await page.locator("#aboutButton").click();
-  await expect(page.locator('[data-renderer-mode="webgl"]')).toHaveAttribute("aria-pressed", "true");
-  await page.reload();
-  await page.locator("#aboutButton").click();
-  await expect(page.locator('[data-renderer-mode="webgl"]')).toHaveAttribute("aria-pressed", "true");
-  expect(errors).toEqual([]);
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#photo1Button")).toHaveText("PATH TRACER");
+    await page.locator("#photo1Button").click();
+    await expect(page.locator("#performanceStats")).toHaveText(/SAMPLES • [1-9][0-9]*/, { timeout: 20_000 });
+    const openedAt = await page.evaluate(() => performance.timeOrigin);
+    if (!await page.locator("#aboutMenu").isVisible()) await page.locator("#aboutButton").click();
+    await wavefront.click();
+    await expect(wavefront).toHaveAttribute("aria-pressed", "true");
+    await expect(megakernel).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#performanceStats")).toHaveText(/SAMPLES • [1-9][0-9]*/, { timeout: 30_000 });
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(openedAt);
+    await page.locator("#photo1Button").click();
+    await expect(page.locator("#photo1Button")).toHaveText("RESUME");
+
+    // Keep recovery coverage after dropping the UI's cross-backend reload.
+    const recovered = page.waitForEvent("load");
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent(
+      "dropview:gpu-device-lost", { detail: { api: "test", scope: "viewer" } }
+    )));
+    await recovered;
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await expect(page.locator("#photo1Button")).toBeEnabled();
+    await page.locator("#aboutButton").click();
+    await expect(wavefront).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("body > canvas")).toBeVisible();
+    expect(errors).toEqual([]);
+  } else {
+    await expect(page.locator("#startMessageText")).toHaveText(/could not start/i);
+    await expect(page.locator("#photo1Button")).not.toHaveAttribute("title", "Progressive path tracing");
+  }
 });
 
 test("a user GLB saves and reopens as a visible render package", async ({ page }) => {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("drop-view-renderer-mode"))
-      localStorage.setItem("drop-view-renderer-mode", "webgl");
-  });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => {
     if (message.type() === "error") errors.push(message.text());
   });
 
-  await page.goto("/?rendererDebug=1");
+  await page.goto("/");
   await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-  await expect(page.locator("#photo1Button")).toBeEnabled();
-  await expectVisibleCanvas(page);
-
-  // WebGPU device loss cannot be repaired in place. Exercise the shared
-  // handoff/reload path without destroying the browser test runner's device.
-  const recovered = page.waitForEvent("load");
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent(
-    "dropview:gpu-device-lost",
-    { detail: { api: "test", scope: "viewer" } }
-  )));
-  await recovered;
   await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
   await expect(page.locator("#photo1Button")).toBeEnabled();
   await expectVisibleCanvas(page);
@@ -341,35 +344,12 @@ test("a user GLB saves and reopens as a visible render package", async ({ page }
   await expect(page.locator("#photo1Button")).toBeEnabled();
   await expectVisibleCanvas(page);
 
-  const webGpuAvailable = await page.evaluate(async () =>
-    Boolean(await navigator.gpu?.requestAdapter())
-  );
-  if (webGpuAvailable) {
-    await page.locator("#aboutButton").click();
-    const reloaded = page.waitForEvent("load");
-    await page.locator('[data-renderer-mode="webgpu"]').click();
-    await reloaded;
-    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-    await expect(page.locator("#photo1Button")).toHaveAttribute(
-      "title",
-      /WebGPU path tracing/
-    );
-    await expectVisibleCanvas(page);
-  } else {
-    test.info().annotations.push({
-      type: "WebGPU",
-      description:
-        "Backend handoff skipped because this WebKit runtime has no GPU adapter."
-    });
-  }
-
   expect(errors).toEqual([]);
 });
 
 test("orthographic package preserves the zoomed portrait camera frame on reopen", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("drop-view-renderer-mode", "webgl"));
   await page.setViewportSize({ width: 800, height: 1000 });
-  await page.goto("/?rendererDebug=1");
+  await page.goto("/");
   await page.setInputFiles("#fileInput", modelPath);
   await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
   await page.locator("#orthoButton").click();
@@ -411,11 +391,7 @@ test("a lost WebGL context rebuilds the visible viewer", async ({ page }) => {
   page.on("console", message => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.addInitScript(() => {
-    localStorage.setItem("drop-view-renderer-mode", "webgl");
-  });
-
-  await page.goto("/?rendererDebug=1");
+  await page.goto("/");
   await page.setInputFiles("#fileInput", modelPath);
   await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
   await expectVisibleCanvas(page);
@@ -486,11 +462,7 @@ test("the WebGL path tracer builds its BVH in a worker", async ({ page }) => {
   page.on("console", message => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.addInitScript(() => {
-    localStorage.setItem("drop-view-renderer-mode", "webgl");
-  });
-
-  await page.goto("/?rendererDebug=1");
+  await page.goto("/");
   await page.setInputFiles("#fileInput", modelPath);
   await expect(page.locator("#photo1Button")).toBeEnabled();
   await page.locator("#photo1Button").click();

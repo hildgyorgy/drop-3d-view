@@ -50,8 +50,8 @@ Workbench APPLY creates replacement materials and, where needed, separate meter 
 ## State and recovery
 
 - `State` holds live GPU/application objects; `captureViewSession` produces a small validated, renderer-independent snapshot.
-- Backend switching uses a one-shot IndexedDB handoff containing model bytes, view state, applied Workbench edits, source kind and active environment. It is not a persistent browser render station.
-- WebGPU device loss reloads with this handoff. WebGL context recovery rebuilds rendering state; repeated recovery has explicit safeguards.
+- WebGPU device recovery reloads with a one-shot IndexedDB handoff containing model bytes, view state, applied Workbench edits, source kind and active environment. WebGL context recovery rebuilds rendering state; repeated recovery has explicit safeguards.
+- The debug kernel picker restarts the tracer in the current WebGPU scene without reloading the document or using the handoff.
 - Path-tracer samples, GPU resources and TAPE MEASURE endpoints are not portable session state.
 - A `.dvrender` is a flattened scene exchange file, distinct from the internal backend handoff. See [import/export](IMPORT_EXPORT.md).
 

@@ -17,7 +17,7 @@ Open a GLB, explore and materialize it, compose a view, and share the file with 
 
 GLB is the only supported model format. Export from the separate [Archicad GLB Exporter](https://github.com/hildgyorgy/archicad-glb-exporter), or convert another application's model to a self-contained GLB. The viewer also opens its own `.dvrender` scene packages. A valid exported initial view is used on opening; other models receive an automatic fit.
 
-Use a modern JavaScript/WebGL-capable browser. Large models need appropriate memory/GPU capacity. **Normal view and AUTO use WebGL.** `?rendererDebug=1` defaults to experimental WebGPU while respecting a saved manual renderer choice. No universal WebGPU device-support or visual-parity claim is made.
+Use a modern JavaScript/WebGL-capable browser. Large models need appropriate memory/GPU capacity. **The normal view uses WebGL.** `?rendererDebug=1` requires WebGPU. Its info panel lets you switch the path tracer between Wavefront and Megakernel and remembers the selection.
 
 ## Views and controls
 
@@ -108,7 +108,7 @@ git diff --check
 
 `pnpm --dir webgpu-lab build:unified` creates an ignored standalone preview under `webgpu-lab/dist-unified/`. CI runs unit and WebKit smoke checks on pull requests and main pushes; it does not rebuild or deploy the site. Include generated additions/deletions when committing runtime changes. Root HTML/CSS are deployed too. Documentation-only changes do not need a renderer build.
 
-The smoke suite covers model/material operations, scene packages and camera frame, context recovery, worker BVH/progressive samples and WebGPU selection/handoff when an adapter exists. Set `DVR_REQUIRE_WEBGPU=1` to require one for the relevant check; otherwise a pass need not imply a GPU render. Visual parity, real Safari and long-run memory are separate checks. `format:check` exists; avoid unrelated blanket formatting.
+The smoke suite covers model/material operations, scene packages and camera frame, context/device recovery, worker BVH/progressive samples and WebGPU kernel switching when an adapter exists. Set `DVR_REQUIRE_WEBGPU=1` to require one for the relevant check. Visual parity, real Safari and long-run memory are separate checks. `format:check` exists; avoid unrelated blanket formatting.
 
 ## Project documentation
 

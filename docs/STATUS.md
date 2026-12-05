@@ -12,8 +12,8 @@
 
 ## Implemented but experimental / bounded
 
-- WebGPU raster/path-tracer adapters and debug tuning. The debug WebGPU build uses Three.js r187, tracer 0.0.30 and BVH 0.10.0. Public AUTO uses the existing WebGL build.
-- Desktop Safari's debug megakernel uses a 500,000-pixel frame budget. The two short WebKit demo checks showed a 71–75% increase in accumulation rate. Native Safari and sustained performance remain to be verified.
+- The normal view uses WebGL. The WebGPU-only debug view uses Three.js r187, tracer 0.0.30 and BVH 0.10.0, with a persistent Wavefront/Megakernel choice in the info panel.
+- Desktop Safari defaults to the 500,000-budget megakernel. A short native Safari 27.2 run on one demo validated wavefront at 750,000. Sustained performance and repeatability across scenes remain under evaluation.
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
 - ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF; GLASS LIGHT dormant/hidden.
 - TAPE MEASURE: one 3D segment, no snapping, source-scale dependent, not exported/persisted across model/backend changes. Real mobile interaction needs further checking.
@@ -34,12 +34,13 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-05, debug kernel picker** | **161 unit / 7 WebKit smoke checks passed** with a required WebGPU adapter. Covered both kernels accumulating, live switch without page reload, selection persistence across device recovery, and normal WebGL rendering. Rebuilt the public packages locally. |
 | **2026-12-04, WebGPU tracer 0.0.30** | Both public builds produced locally, with byte-identical tracked WebGL assets. **163 unit / 7 WebKit smoke checks passed**, with a required WebGPU adapter, worker cancellation on model replacement, progressive samples, pause/resume and renderer handoff. Inspected raster and early tracer frames for both demos in WebKit and a wavefront tracer frame in Chromium. Exercised ARCH GLASS in both browsers on an Apple GPU. |
 | 2026-11-29, prior shadow change | 163 unit / 7 browser smoke checks passed. WebKit/WebGPU image pixels confirmed model-region darkening without backdrop changes; OFF/ON restored the 150% model-region image; mode changes and SAVE/RESET checked. Not a real-Safari/all-device certification. |
 | 2026-11-28, prior layer fix | Real-adapter WebKit smoke checked FILE interaction and path-tracer progress; 163 units passed. Filtered canvas ordering fixed. |
 | 2026-11-12, prior bridge check | Live Safari paced resend reached the native app and began Blender 5.3.0 rendering. This confirms that specific path/run, not all native versions or Blender compatibility. |
 
-Real Safari, mobile, full visual parity, long-run stability and deployment remain unverified for the new tracer.
+Mobile, full visual parity, long-run stability and deployment remain unverified for the new tracer.
 
 ## Continue from a new session
 
