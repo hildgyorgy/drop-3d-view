@@ -231,6 +231,20 @@ test("debug uses WebGPU and switches path tracer kernels without reloading", asy
     await expect(page.locator("#filePanel")).toBeVisible();
     await page.locator("#filePanel [data-close]").click();
 
+    const tuningPanel = page.locator(".webgpu-tuning");
+    await tuningPanel.locator("summary").click();
+    const glassBlur = tuningPanel.locator('[data-tuning="glassBlur"]');
+    await expect(glassBlur).toHaveValue("0.25");
+    await glassBlur.fill("0");
+    await glassBlur.dispatchEvent("input");
+    await expect(glassBlur.locator("..").locator("output")).toHaveText("0.00");
+    await glassBlur.fill("1");
+    await glassBlur.dispatchEvent("input");
+    await expect(glassBlur.locator("..").locator("output")).toHaveText("1.00");
+    await glassBlur.fill("0.25");
+    await glassBlur.dispatchEvent("input");
+    await tuningPanel.locator("summary").click();
+
     // Hold the first BVH jobs back so replacement reliably hits the
     // cancellation path, even on a fast machine.
     await page.evaluate(() => {

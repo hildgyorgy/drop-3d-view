@@ -12,6 +12,10 @@
 
 ## Implemented but experimental / bounded
 
+- WebGPU path tracing uses **12 general bounces**, **0.01 roughness** for exporter-marked clear glass, and **0.35 glossy filtering**. The user selected these values after checking overlapping glass and detail through the windows.
+
+- Local WebGPU raster transmission-blur trial: live **GLASS BLUR** slider in debug WEBGPU TUNING, 0–1, default **0.25**; SAVE/COPY JSON/RESET supported. Material/export data and path tracing unchanged. User visual review pending.
+
 - The normal view uses WebGL. The WebGPU-only debug view uses Three.js r187, tracer 0.0.30 and BVH 0.10.0, with a persistent Wavefront/Megakernel choice in the info panel.
 - Desktop Safari defaults to the 500,000-budget Megakernel and offers Wavefront at 750,000. Foreground native Safari 27.2 ran both kernels on one demo. Sustained performance and repeatability across scenes remain open. See [measurements](RENDERING.md#in-app-path-tracing).
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
@@ -22,7 +26,7 @@
 ## Known limitations and open questions
 
 1. **Physical glass:** WebGPU tracer 0.0.30 still uses opacity to attenuate ordinary shadow rays. Full transmission/IOR shadow transport remains open and ARCH GLASS is an approximation. Preserve authored physical glass.
-2. **WebGPU adapter parity:** asynchronous BVH workers are available. The fixed 6/10 bounce setup lacks WebGL imported-target parity and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
+2. **WebGPU adapter parity:** asynchronous BVH workers are available. The local 12/10 general-bounce/alpha-pass trial lacks WebGL imported-target parity and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
 3. **Memory/stability:** large-model/long-run memory behavior is not resolved by upstream release notes. A prior parallel GPU run produced Metal `Impacting Interactivity` device loss; recovery worked, but long-run stability is not certified.
 4. **Safari visuals:** targeted checks have passed, but a full representative LACQUERED/glass/PMREM/sphere/UV/fixed-Retina-frame parity matrix remains uncompleted. Distinguish real Safari from Playwright WebKit.
 5. **Texture mapping:** box projection can seam on curves; occupied UV1 and shared geometry needing incompatible meter UVs are refused. Mixed-channel WebGL tracing merits visual tests. Anti-tiling and explicit texture-memory policy are deferred.
@@ -47,6 +51,6 @@ Mobile, full visual parity, long-run stability and deployment remain unverified 
 
 1. Read [AGENTS.md](../AGENTS.md), this page and only the relevant topic docs.
 2. Inspect Git status and actual source; preserve unrelated changes. Treat the runtime baseline above as dated, not a substitute for checking HEAD.
-3. Keep testing in the WebGPU-only debug view. On a new machine, the info panel uses the browser-specific default until a kernel is explicitly selected on that origin. Start with the same demo and record actual render-buffer dimensions and foreground conditions. Three.js r188 and public renderer promotion are separate follow-up decisions in [ROADMAP](ROADMAP.md).
+3. Keep both kernels selectable in the WebGPU-only debug view, with Safari's Megakernel default. The user's December 5 follow-up reached 151 displayed samples with ARCH GLASS on in 86 seconds (Megakernel) and 96 seconds (Wavefront); actual render-buffer dimensions and hardware were not independently captured for that run. Wait for stable Three.js r188, evaluate it, then decide on public WebGPU integration as agreed in [ROADMAP](ROADMAP.md). No public promotion is authorized for the current stage.
 4. For renderer work, use the verification matrix in [RENDERING](RENDERING.md). For interchange, start with [IMPORT_EXPORT](IMPORT_EXPORT.md) and its source validators.
 5. Close a significant task by updating the affected topic/status/decision documents. Keep `PROJECT_HANDOFF.md` a short index, not another growing journal.

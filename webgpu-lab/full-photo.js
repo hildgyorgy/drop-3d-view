@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { WebGPUPathTracer } from "three-gpu-pathtracer/src/webgpu/WebGPUPathTracer.js";
 import { GenerateMeshBVHWorker } from "three-mesh-bvh/worker";
 import { countArchitecturalGlassMeshes, withArchitecturalGlass } from "../js/view/architectural-glass.js";
+import { isExportSelectedClearGlass } from "../js/model/material-policy.js";
 import { State } from "../js/core/state.js";
 import { scene, renderer, hemi, sun, getWebGpuPreviewEnvironment, syncWebGpuEnvironmentToSun } from "../js/core/scene.js";
 import { photo1Button, perspectiveButton, axonButton, orthoButton,
@@ -20,6 +21,7 @@ const pageBackground = getComputedStyle(document.documentElement)
 const photoBackground = new THREE.Color(pageBackground);
 const architecturalGlassButton = document.querySelector("#architecturalGlassButton");
 const rendererDebug = new URLSearchParams(location.search).get("rendererDebug") === "1";
+const CLEAR_GLASS_TRACER_ROUGHNESS = 0.01;
 const safari = document.documentElement.classList.contains("safari-contrast-fallback");
 const desktopSafari = safari && navigator.maxTouchPoints === 0;
 const kernelStorageKey = "drop-view-path-tracer-kernel";
@@ -72,8 +74,28 @@ function updateTracerMaterials() {
   captureTracerScene(() => {
     // Object shadow visibility is captured by updateTransforms.
     tracer.updateTransforms();
-    tracer.updateMaterials();
+    captureTracerMaterials(tracer);
   });
+}
+
+function captureTracerMaterials(current) {
+  // The tracer copies material values synchronously. Restore the scene for
+  // raster preview and exports as soon as the copy is complete.
+  const originals = new Map();
+  try {
+    State.model?.traverse(object => {
+      if (!object.isMesh) return;
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) {
+        if (!isExportSelectedClearGlass(material) || originals.has(material)) continue;
+        originals.set(material, material.roughness);
+        material.roughness = CLEAR_GLASS_TRACER_ROUGHNESS;
+      }
+    });
+    current.updateMaterials();
+  } finally {
+    for (const [material, roughness] of originals) material.roughness = roughness;
+  }
 }
 
 function updateArchitecturalGlassButton() {
@@ -204,7 +226,7 @@ async function activate() {
         : DESKTOP_WAVEFRONT_FRAME_BUDGET;
     next.setBVHWorker(GenerateMeshBVHWorker);
     next.adaptiveFrameBudget = false; // The r187 preview renderer does not enable timestamp tracking.
-    next.maxBounces = 6;
+    next.maxBounces = 12;
     next.maxTransparentBounces = 10;
     next.filterGlossyFactor = 0.35;
     next.multipleImportanceSampling = true;
@@ -237,6 +259,7 @@ async function prepareTracerScene(current, token) {
   // sample. Export and raster always see the original mesh flags.
   if (rendererDebug && architecturalGlassEnabled)
     captureTracerScene(() => current.updateTransforms());
+  captureTracerMaterials(current);
   preparing = false;
   photo1Button.removeAttribute("aria-busy");
   updateArchitecturalGlassButton();

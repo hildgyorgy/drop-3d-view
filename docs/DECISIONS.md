@@ -14,6 +14,8 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 **2026-12-05:** native Safari 27.2 ran both kernels in a short demo check. Retain the Safari megakernel default and expose Wavefront as an explicit debug choice until there is broader stability evidence. Kernel switching discards samples and keeps the loaded scene in place.
 
+**2026-12-05, follow-up user comparison:** both screenshots showed 151 samples with ARCH GLASS on; the user reported 86 seconds for Megakernel and 96 seconds for Wavefront. This single run supports retaining Safari's Megakernel default, not a universal kernel ranking. Keep both selectable in debug, wait for stable Three.js r188, then evaluate and decide on public WebGPU integration. Public behavior stays unchanged in the meantime.
+
 ## Native extension connection
 
 **Problem:** direct HTTPS-page → HTTP-loopback access is browser/permission dependent; asking architects to manage a separate server is poor UX. **Decision:** detect the companion extension and use Native Messaging with explicit native approval. The native relay may use its own loopback HTTP service; the web page does not. SAVE A RENDER SCENE remains the file-based alternative. Do not revive the retired direct HTTP selector from historical documentation.

@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import path from "node:path";
 import { dependencyAliases, projectRoot } from "./dependency-aliases.js";
 import { externalDracoDecoder } from "./external-draco-decoder.js";
+import { transmissionBlur } from "./transmission-blur.js";
 
 const root = projectRoot;
 const replacementModules = new Map([
@@ -24,6 +25,7 @@ export default defineConfig({
     alias: dependencyAliases(true)
   },
   plugins: [
+    transmissionBlur(),
     externalDracoDecoder(),
     {
       name: "drop-view-webgpu-full-adapters",

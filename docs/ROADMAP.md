@@ -11,7 +11,7 @@ Last reconciled **2026-12-05**. This is a distinction between direction, candida
 
 ## Before the next rendering change
 
-1. Select the next concrete task with the user. The WebGPU debug kernel picker is implemented.
+1. **User decision, 2026-12-05:** retain the selectable Wavefront/Megakernel debug mode and Safari's Megakernel default. Wait for stable Three.js r188, evaluate it, then decide how to introduce WebGPU into the public view. This is the intended next milestone, not an automatic switch to a WebGPU-only app or authorization to deploy now.
 2. Verify the pinned-versus-proposed Three.js/tracer/BVH API contract before upgrading anything.
 3. Perform the relevant [rendering checks](RENDERING.md), including real Safari material/PMREM behavior, camera/frame preservation, and representative memory use. Do not treat a smoke run as long-run proof.
 4. Document measured results and actual regressions, replacing stale status entries.

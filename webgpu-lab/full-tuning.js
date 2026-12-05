@@ -7,6 +7,7 @@ export const DEFAULT_WEBGPU_TUNING = Object.freeze({
   whiteSurface: 0.9,
   whiteGlassTransparency: 85,
   bwGlassTransparency: 96,
+  glassBlur: 0.25,
   skyFill: 1,
   groundBounce: 0.9,
   shadowStrength: 1,
@@ -25,6 +26,7 @@ const controls = [
   ["whiteSurface", "WHITE SURFACE", 0.4, 1.8, 0.01],
   ["whiteGlassTransparency", "WHITE GLASS TRANSPARENCY", 0, 100, 1],
   ["bwGlassTransparency", "B&W GLASS TRANSPARENCY", 0, 100, 1],
+  ["glassBlur", "GLASS BLUR", 0, 1, 0.01],
   ["skyFill", "SKY FILL", 0, 2.5, 0.01],
   ["groundBounce", "GROUND BOUNCE", 0, 2, 0.01],
   ["shadowStrength", "SHADOW STRENGTH", 0, 2, 0.01],
@@ -110,6 +112,7 @@ export function initWebGpuTuning(onChange) {
     caption.appendChild(value);
     const input = document.createElement("input");
     Object.assign(input, { type: "range", min, max, step });
+    input.dataset.tuning = key;
     input.value = settings[key];
     value.textContent = displayValue(key, settings[key]);
     input.addEventListener("input", () => {

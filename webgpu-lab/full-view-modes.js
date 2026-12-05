@@ -6,6 +6,7 @@
 */
 
 import * as THREE from "three";
+import { dropViewTransmissionBlur } from "three/webgpu";
 import { State } from "../js/core/state.js";
 import { scene, renderer, hemi, sun, shadowStrength, DEFAULT_HEMI_INTENSITY, neutralBackground } from "../js/core/scene.js";
 import { forEachMesh } from "../js/core/model-utils.js";
@@ -48,6 +49,7 @@ let appliedWhiteGlassTransparency = DEFAULT_WEBGPU_TUNING.whiteGlassTransparency
 function applyPreviewTuning() {
   if (!previewTuning || State.pathTracerActive) return;
   const settings = previewTuning;
+  dropViewTransmissionBlur.value = settings.glassBlur;
   renderer.toneMappingExposure = settings.exposure;
   renderer.domElement.style.filter = settings.brightness === 1 &&
     settings.contrast === 1 && settings.saturation === 1
