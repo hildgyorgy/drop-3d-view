@@ -56,6 +56,10 @@ The first GROUND SHADOW control affected only the empty floor and missed the arc
 
 GLASS LIGHT's emissive windows could glow white and converge noisily; it remains hidden/off. ARCH GLASS is an opt-in WebGPU shadow-ray bypass, not a physical glass-transport fix. WINDOW LIGHTS is an explicit area-light approximation from exporter metadata. None establishes general refractive caustics or equality with Cycles. Retire a workaround only after verifying the replacement on the pinned/proposed engine and representative scenes.
 
+## WebGPU glass clarity
+
+On 2026-12-05, with Three.js r187 and tracer 0.0.30, raising the general bounce limit from 6 to 12 resolved the abrupt darkening behind overlapping glass in the user's scene. Disabling glossy filtering at the authored roughness of 0.03 brought no visible sharpening. Zero roughness restored clarity, including after the filter returned to 0.35. After trying intermediate values, the user chose roughness 0.01 and glossy filtering 0.35 for the WebGPU tracer. Apply the roughness during capture of exporter-marked clear-glass materials. The live GLASS BLUR control serves the raster preview separately. See [rendering](RENDERING.md#glass-workarounds-and-their-limits) for scope.
+
 ## Native implementation and alternatives
 
 Keep the companion UI native; Blender's bundled Python runs the adapter, with no additional Python runtime or Terminal-based user workflow. Windows support is owned by that separate project. Metal-PathTracer-arm64 is a deferred possible Cycles alternative, not a reason to replace Three.js or start building another engine now. See [roadmap](ROADMAP.md) for dated findings and the older failed compiler experiment.

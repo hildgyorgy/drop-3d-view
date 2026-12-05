@@ -1,6 +1,6 @@
 # Current project status
 
-**Reviewed: 2026-12-05.** Application **2.0.0**. Runtime baseline at handoff is `872d748` (`webgpu update`). Live GitHub Pages deployment was not independently checked during this handoff.
+**Reviewed: 2026-12-05.** Application **2.0.0**. Runtime baseline at handoff is `bbbcb45` (`transparency, roughness`). Live GitHub Pages deployment was not independently checked during this handoff.
 
 ## Implemented and established
 
@@ -14,7 +14,7 @@
 
 - WebGPU path tracing uses **12 general bounces**, **0.01 roughness** for exporter-marked clear glass, and **0.35 glossy filtering**. The user selected these values after checking overlapping glass and detail through the windows.
 
-- Local WebGPU raster transmission-blur trial: live **GLASS BLUR** slider in debug WEBGPU TUNING, 0–1, default **0.25**; SAVE/COPY JSON/RESET supported. Material/export data and path tracing unchanged. User visual review pending.
+- WebGPU raster preview: live **GLASS BLUR** slider in debug WEBGPU TUNING, 0–1, default **0.25**; SAVE/COPY JSON/RESET supported. Material/export data and path tracing unchanged.
 
 - The normal view uses WebGL. The WebGPU-only debug view uses Three.js r187, tracer 0.0.30 and BVH 0.10.0, with a persistent Wavefront/Megakernel choice in the info panel.
 - Desktop Safari defaults to the 500,000-budget Megakernel and offers Wavefront at 750,000. Foreground native Safari 27.2 ran both kernels on one demo. Sustained performance and repeatability across scenes remain open. See [measurements](RENDERING.md#in-app-path-tracing).
@@ -26,7 +26,7 @@
 ## Known limitations and open questions
 
 1. **Physical glass:** WebGPU tracer 0.0.30 still uses opacity to attenuate ordinary shadow rays. Full transmission/IOR shadow transport remains open and ARCH GLASS is an approximation. Preserve authored physical glass.
-2. **WebGPU adapter parity:** asynchronous BVH workers are available. The local 12/10 general-bounce/alpha-pass trial lacks WebGL imported-target parity and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
+2. **WebGPU adapter parity:** asynchronous BVH workers are available. The WebGPU tracer uses fixed limits of 12 general bounces and 10 alpha passes and lacks WebGL imported-target parity and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
 3. **Memory/stability:** large-model/long-run memory behavior is not resolved by upstream release notes. A prior parallel GPU run produced Metal `Impacting Interactivity` device loss; recovery worked, but long-run stability is not certified.
 4. **Safari visuals:** targeted checks have passed, but a full representative LACQUERED/glass/PMREM/sphere/UV/fixed-Retina-frame parity matrix remains uncompleted. Distinguish real Safari from Playwright WebKit.
 5. **Texture mapping:** box projection can seam on curves; occupied UV1 and shared geometry needing incompatible meter UVs are refused. Mixed-channel WebGL tracing merits visual tests. Anti-tiling and explicit texture-memory policy are deferred.
@@ -38,6 +38,7 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-05, WebGPU glass** | The user verified that 12 bounces removed abrupt darkening and selected 0.01 roughness with 0.35 glossy filtering for clear glass. The final local build passed 161 unit checks and the WebKit kernel-switch smoke check with a required WebGPU adapter. Visual confirmation applies to the tested scene. |
 | **2026-12-05, debug kernel picker** | **161 unit / 7 WebKit smoke checks passed** with a required WebGPU adapter. Covered both kernels accumulating, live switch without page reload, selection persistence across device recovery, and normal WebGL rendering. Rebuilt the public packages locally. An unavailable-WebGPU startup probe made no request for the WebGL bundle. |
 | **2026-12-05, native Safari 27.2** | Both kernels rendered the demo in separate foreground runs. The earlier Playwright WebKit zero-sample stall was not reproduced. See [rendering](RENDERING.md#in-app-path-tracing) for buffer sizes, budgets and timing limits. |
 | **2026-12-04, WebGPU tracer 0.0.30** | Both public builds produced locally, with byte-identical tracked WebGL assets. **163 unit / 7 WebKit smoke checks passed**, with a required WebGPU adapter, worker cancellation on model replacement, progressive samples, pause/resume and renderer handoff. Inspected raster and early tracer frames for both demos in WebKit and a wavefront tracer frame in Chromium. Exercised ARCH GLASS in both browsers on an Apple GPU. |

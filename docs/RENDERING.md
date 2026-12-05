@@ -27,9 +27,7 @@ Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. Web
 
 ## WebGPU tuning
 
-**2026-12-05 local trial:** debug WEBGPU TUNING exposes **GLASS BLUR**, 0–1, default **0.25**. Changes update a shared shader uniform live without rebuilding or recompiling; SAVE/COPY JSON/RESET include `glassBlur`. 1 restores upstream mip selection, 0 removes roughness-driven mip blur (texture filtering remains). Like other tuning controls, it is disabled during path tracing. `webgpu-lab/transmission-blur.js` injects the uniform with a version-checked Vite transform targeting only Three.js' raster `getTransmissionSample`; authored materials, exports and path-tracer shading are unchanged. This globally reduces rough transmission blur in the WebGPU raster preview, including intentionally rough glass; user visual approval is pending.
-
-Trial validation: both public bundles rebuilt; tracked WebGL output remained unchanged. All 161 unit tests and the required-adapter WebKit kernel-switch smoke check passed. Blur appearance still awaits the user's local comparison; nothing was published.
+Debug WEBGPU TUNING exposes **GLASS BLUR**, 0–1, default **0.25**. Changes update a shared shader uniform live without rebuilding or recompiling; SAVE/COPY JSON/RESET include `glassBlur`. 1 restores upstream mip selection, 0 removes roughness-driven mip blur (texture filtering remains). Like other tuning controls, it is disabled during path tracing. `webgpu-lab/transmission-blur.js` injects the uniform with a version-checked Vite transform targeting only Three.js' raster `getTransmissionSample`; authored materials, exports and path-tracer shading are unchanged. This globally reduces rough transmission blur in the WebGPU raster preview, including intentionally rough glass.
 
 `full-tuning.js` supplies baked preview defaults outside debug too. Debug exposes WEBGPU TUNING, SAVE/COPY JSON/RESET; browser overrides use `drop-view-webgpu-tuning-v3`. Controls are disabled while path tracing. These are preview controls, not Cycles quality settings or portable material properties.
 
@@ -74,7 +72,7 @@ The former WebGL debug SAVE IMAGE control is unavailable in the WebGPU-only debu
 
 ## Glass, workarounds and their limits
 
-The WebGPU path tracer uses roughness **0.01** for clear-glass materials marked by the exporter. It applies the value during synchronous material capture and immediately restores the authored roughness for preview and export. The setting is active at `?rendererDebug=1`.
+The WebGPU path tracer uses roughness **0.01** for clear-glass materials marked by the exporter. It applies the value during synchronous material capture and immediately restores the authored roughness for preview and export. The setting is active at `?rendererDebug=1` and applies independently of ARCH GLASS. The temporary `glassRoughness` URL argument was retired after the comparison.
 
 | Mechanism | Scope, reason and reconsideration |
 | --- | --- |
