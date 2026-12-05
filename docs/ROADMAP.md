@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reconciled **2026-12-04**. This is a distinction between direction, candidates and deferred work, not an instruction to implement every idea.
+Last reconciled **2026-12-05**. This is a distinction between direction, candidates and deferred work.
 
 ## Agreed direction
 
@@ -11,7 +11,7 @@ Last reconciled **2026-12-04**. This is a distinction between direction, candida
 
 ## Before the next rendering change
 
-1. Select the next concrete task with the user; no feature implementation is active after this documentation cleanup.
+1. Select the next concrete task with the user. The WebGPU debug kernel picker is implemented.
 2. Verify the pinned-versus-proposed Three.js/tracer/BVH API contract before upgrading anything.
 3. Perform the relevant [rendering checks](RENDERING.md), including real Safari material/PMREM behavior, camera/frame preservation, and representative memory use. Do not treat a smoke run as long-run proof.
 4. Document measured results and actual regressions, replacing stale status entries.
@@ -28,7 +28,7 @@ Last reconciled **2026-12-04**. This is a distinction between direction, candida
 ## Investigation candidates, not promises
 
 - Physical sun-through-glass lighting and caustics; retire approximations only when a real replacement is verified on representative scenes.
-- Evaluate the debug **0.0.30** WebGPU tracer on representative models and devices. Test Three.js r188 as a separate step once the stable package is available. The **2026-12-04** upstream check found r187 still published as latest and confirmed that 0.0.30 explicitly supports its timestamp API. See [rendering](RENDERING.md).
+- Evaluate both debug **0.0.30** WebGPU kernels on representative models and devices. Native Safari ran both on one demo. Prioritize repeatability, time to the first traced frame, sustained progress and device stability. Test Three.js r188 separately once the stable package is available. The **2026-12-04** upstream check found r187 still published as latest and confirmed that 0.0.30 supports its timestamp API. See [rendering](RENDERING.md).
 - Geographic/date/time sun studies beyond current exported/manual sun direction.
 - Finer visibility selection beyond top-level groups.
 - More complete support-site documentation for the native connection and newer tools, in the separate `app-support` repo.

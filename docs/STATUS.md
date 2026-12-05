@@ -1,6 +1,6 @@
 # Current project status
 
-**Reviewed: 2026-12-05.** Application **2.0.0**. The WebGPU tracer update and desktop megakernel tuning were built and checked locally. Live GitHub Pages deployment is unverified.
+**Reviewed: 2026-12-05.** Application **2.0.0**. Runtime baseline at handoff is `872d748` (`webgpu update`). Live GitHub Pages deployment was not independently checked during this handoff.
 
 ## Implemented and established
 
@@ -13,7 +13,7 @@
 ## Implemented but experimental / bounded
 
 - The normal view uses WebGL. The WebGPU-only debug view uses Three.js r187, tracer 0.0.30 and BVH 0.10.0, with a persistent Wavefront/Megakernel choice in the info panel.
-- Desktop Safari defaults to the 500,000-budget megakernel. A short native Safari 27.2 run on one demo validated wavefront at 750,000. Sustained performance and repeatability across scenes remain under evaluation.
+- Desktop Safari defaults to the 500,000-budget Megakernel and offers Wavefront at 750,000. Foreground native Safari 27.2 ran both kernels on one demo. Sustained performance and repeatability across scenes remain open. See [measurements](RENDERING.md#in-app-path-tracing).
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
 - ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF; GLASS LIGHT dormant/hidden.
 - TAPE MEASURE: one 3D segment, no snapping, source-scale dependent, not exported/persisted across model/backend changes. Real mobile interaction needs further checking.
@@ -34,7 +34,8 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
-| **2026-12-05, debug kernel picker** | **161 unit / 7 WebKit smoke checks passed** with a required WebGPU adapter. Covered both kernels accumulating, live switch without page reload, selection persistence across device recovery, and normal WebGL rendering. Rebuilt the public packages locally. |
+| **2026-12-05, debug kernel picker** | **161 unit / 7 WebKit smoke checks passed** with a required WebGPU adapter. Covered both kernels accumulating, live switch without page reload, selection persistence across device recovery, and normal WebGL rendering. Rebuilt the public packages locally. An unavailable-WebGPU startup probe made no request for the WebGL bundle. |
+| **2026-12-05, native Safari 27.2** | Both kernels rendered the demo in separate foreground runs. The earlier Playwright WebKit zero-sample stall was not reproduced. See [rendering](RENDERING.md#in-app-path-tracing) for buffer sizes, budgets and timing limits. |
 | **2026-12-04, WebGPU tracer 0.0.30** | Both public builds produced locally, with byte-identical tracked WebGL assets. **163 unit / 7 WebKit smoke checks passed**, with a required WebGPU adapter, worker cancellation on model replacement, progressive samples, pause/resume and renderer handoff. Inspected raster and early tracer frames for both demos in WebKit and a wavefront tracer frame in Chromium. Exercised ARCH GLASS in both browsers on an Apple GPU. |
 | 2026-11-29, prior shadow change | 163 unit / 7 browser smoke checks passed. WebKit/WebGPU image pixels confirmed model-region darkening without backdrop changes; OFF/ON restored the 150% model-region image; mode changes and SAVE/RESET checked. Not a real-Safari/all-device certification. |
 | 2026-11-28, prior layer fix | Real-adapter WebKit smoke checked FILE interaction and path-tracer progress; 163 units passed. Filtered canvas ordering fixed. |
@@ -46,6 +47,6 @@ Mobile, full visual parity, long-run stability and deployment remain unverified 
 
 1. Read [AGENTS.md](../AGENTS.md), this page and only the relevant topic docs.
 2. Inspect Git status and actual source; preserve unrelated changes. Treat the runtime baseline above as dated, not a substitute for checking HEAD.
-3. Keep the WebGPU upgrade in the debug view. Three.js r188 and renderer promotion are separate follow-up decisions in [ROADMAP](ROADMAP.md).
+3. Keep testing in the WebGPU-only debug view. On a new machine, the info panel uses the browser-specific default until a kernel is explicitly selected on that origin. Start with the same demo and record actual render-buffer dimensions and foreground conditions. Three.js r188 and public renderer promotion are separate follow-up decisions in [ROADMAP](ROADMAP.md).
 4. For renderer work, use the verification matrix in [RENDERING](RENDERING.md). For interchange, start with [IMPORT_EXPORT](IMPORT_EXPORT.md) and its source validators.
 5. Close a significant task by updating the affected topic/status/decision documents. Keep `PROJECT_HANDOFF.md` a short index, not another growing journal.

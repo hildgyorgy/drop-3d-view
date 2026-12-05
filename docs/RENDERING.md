@@ -1,6 +1,6 @@
 # Rendering
 
-Source baseline: **2026-12-04**; library behavior below refers to the pinned packages, not every future Three.js/WebGPU release.
+Source baseline: **2026-12-05**. Library behavior refers to the pinned packages.
 
 ## Backends and maturity
 
@@ -8,7 +8,7 @@ Source baseline: **2026-12-04**; library behavior below refers to the pinned pac
 | --- | --- |
 | WebGL raster | Public/default viewer; established presentation path |
 | WebGPU raster | Experimental comparison backend with separate calibration and TSL adapters |
-| WebGL path tracer | In-app progressive ORIGINAL-mode renderer; pause/resume, locked camera, debug PNG capture |
+| WebGL path tracer | In-app progressive ORIGINAL-mode renderer with pause/resume and a locked camera |
 | WebGPU path tracer | Experimental adapter; not declared visually equivalent to WebGL/Cycles |
 | Blender/Cycles | Native companion final render, not browser execution |
 
@@ -58,7 +58,13 @@ The kernel picker remembers the last explicit choice in local storage. With a fr
 
 Desktop Safari uses a 500,000 megakernel or 750,000 wavefront frame budget. Both kernels use the library's 250,000 budget on other browsers and touch devices. The budget changes how much work a render step covers. Canvas resolution, sample targets and bounce counts stay fixed.
 
-On 2026-12-05, separate eight-second accumulation windows on macOS Playwright WebKit with an Apple GPU, a 3456×2168 render buffer and ARCH GLASS off measured **1.70 → 2.89 samples/s** for `demo_house` and **1.71 → 2.99 samples/s** for `demo_house_2` at 250,000 → 500,000. The 95th-percentile animation frame interval stayed at about 18–19 ms. At 750,000, the second demo improved but the first fell to 1.26 samples/s with a 69 ms 95th-percentile interval. Keep the 500,000 setting until broader native Safari and sustained tests support a different choice.
+December 5 performance checks used Three.js r187 and WebGPU tracer 0.0.30 on an Apple GPU:
+
+- **Playwright WebKit, megakernel tuning.** Separate eight-second windows at 3456×2168 with ARCH GLASS off measured **1.70 → 2.89 samples/s** on `demo_house` and **1.71 → 2.99 samples/s** on `demo_house_2` at 250,000 → 500,000. The 95th-percentile animation frame interval stayed around 18–19 ms. At 750,000, the megakernel improved on the second demo and fell to 1.26 samples/s with a 69 ms 95th-percentile interval on the first. This result motivated the 500,000 megakernel budget.
+- **Native Safari 27.2, user timing.** On `demo_house_2`, the user reported about 150 displayed samples in **75 s for WebGL**, **88 s for the pre-tuning WebGPU megakernel**, and **53 s for the tuned megakernel**. The tuned runs took 53 s with ARCH GLASS off and on. These were separate runs on one machine.
+- **Native Safari 27.2, instrumented kernel trial.** At 2304×1838 on `demo_house_2`, separate foreground runs reached about **5.6 samples/s with wavefront at 750,000** and **4.9 samples/s with megakernel at 500,000** after startup. All 20 wavefront compute pipelines completed, GPU queue completion and sample readback progressed, and the run reported no GPU errors. A prior hidden-tab probe stopped at compilation and is excluded from that comparison.
+
+The native kernel comparison was short and used one model. Keep Safari's megakernel default pending repeatable foreground results across representative scenes. If the wavefront stall returns, capture page visibility, the tracer stage, pipeline completion and GPU/sample readback separately.
 
 The former WebGL debug SAVE IMAGE control is unavailable in the WebGPU-only debug view. `.dvrender` export captures a new scene for another render, not continuation of the accumulated image.
 
