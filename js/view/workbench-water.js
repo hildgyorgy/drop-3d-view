@@ -4,16 +4,15 @@ import { buildWaterPatch, nearestUpwardWaterFace, readWaterTriangles } from "../
 
 const rippleTileMetres = 8;
 const rippleTexelsPerMetre = 32;
-const rippleSlopeStrength = 0.55;
+const rippleSlopeStrength = 0.44;
 
-// Integer frequencies wrap seamlessly. A mix of directions and wavelengths
-// breaks up the regular crests while keeping the short ripples at pool scale.
+// Integer frequencies keep both the ripples and the warp seamless at the tile edges.
 const rippleWaves = [
   [[8, 5, .012, 0], [3, -11, .008, 1.8], [19, 9, .004, 2.4],
     [6, 9, .007, 4.3], [11, -7, .005, .9], [2, -3, .011, 5.2],
     [1, 2, .009, 2.8]],
-  [[5, 8, .012, 1], [13, -3, .008, 2.5], [-9, 19, .004, .7],
-    [9, 6, .007, 3.8], [-7, 11, .005, 5.1], [3, 2, .011, 1.2],
+  [[6, 9, .010, 1], [10, -5, .009, 2.5], [-11, 18, .004, .7],
+    [13, 3, .006, 3.8], [-4, 12, .006, 5.1], [3, 2, .011, 1.2],
     [-2, 1, .009, 4.4]]
 ];
 
@@ -33,20 +32,39 @@ function makeSurface(object, faceIndex, sceneSize, suggestUpward) {
   return { ...patch, surface, remainder, faceIndex };
 }
 
-function rippleNormals(waves) {
+function rippleNormals(waves, mapIndex) {
   const size = rippleTileMetres * rippleTexelsPerMetre;
-  const bytes = new Uint8Array(size * size * 4);
+  const step = 2 * Math.PI / size;
+  const phaseShift = mapIndex * 2.3;
+  const heights = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      let u = 0, v = 0;
+      const u = x * step;
+      const v = y * step;
+      // Bend the crests and let their strength vary across the surface.
+      const warpedU = u + .19 * Math.sin(2 * v + phaseShift) + .11 * Math.sin(u - 3 * v + 1.2);
+      const warpedV = v + .17 * Math.sin(2 * u - v + 2.1 + phaseShift) + .12 * Math.sin(3 * u + v);
+      const strength = .78 + .19 * Math.sin(2 * u + 2 * v + phaseShift) + .13 * Math.cos(3 * u - v);
+      let height = 0;
       for (const [kx, ky, amplitude, phase] of waves) {
-        const slope = amplitude * Math.cos(2 * Math.PI * (kx * x + ky * y) / size + phase);
-        u += slope * kx;
-        v += slope * ky;
+        height += amplitude * Math.sin(kx * warpedU + ky * warpedV + phase);
       }
-      const i = (y * size + x) * 4;
-      bytes[i] = Math.round(127.5 + 127.5 * u * rippleSlopeStrength);
-      bytes[i + 1] = Math.round(127.5 + 127.5 * v * rippleSlopeStrength);
+      heights[y * size + x] = strength * height;
+    }
+  }
+
+  const bytes = new Uint8Array(size * size * 4);
+  const slopeScale = 127.5 * rippleSlopeStrength / (2 * step);
+  for (let y = 0; y < size; y++) {
+    const previousRow = ((y + size - 1) % size) * size;
+    const nextRow = ((y + 1) % size) * size;
+    const row = y * size;
+    for (let x = 0; x < size; x++) {
+      const slopeU = heights[row + (x + 1) % size] - heights[row + (x + size - 1) % size];
+      const slopeV = heights[nextRow + x] - heights[previousRow + x];
+      const i = (row + x) * 4;
+      bytes[i] = Math.round(127.5 + slopeScale * slopeU);
+      bytes[i + 1] = Math.round(127.5 + slopeScale * slopeV);
       bytes[i + 2] = bytes[i + 3] = 255;
     }
   }

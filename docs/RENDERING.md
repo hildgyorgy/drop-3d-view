@@ -30,9 +30,10 @@ Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. Web
 Workbench WATER replaces the selected connected planar patch of a mesh for
 the raster ORIGINAL draw only. Three.js r187 uses `Water2` (512×512 planar reflection and refraction
 passes) on WebGL and `Water2Mesh` (planar reflection and viewport refraction)
-on WebGPU. Both use local procedural ripple maps that blend several directions
-and wavelengths over an eight-metre repeat, with gentle normal slopes and
-anisotropic mip filtering to reduce shimmer at grazing
+on WebGPU. Both use local procedural ripple maps with an eight-metre repeat.
+When generating the maps, a periodic coordinate warp bends wave crests
+and their amplitudes vary across the tile to soften conspicuous bands.
+Gentle normal slopes and anisotropic mip filtering reduce shimmer at grazing
 angles. A raster depth bias gives the water priority over coincident triangles
 without raising the waterline. The pass is
 skipped for hidden groups, SECTION, other display styles and path tracing. The
