@@ -2,7 +2,8 @@
 // a copy with material records patched into the original binary container.
 import * as THREE from "three";
 import { State } from "../core/state.js";
-import { renderer } from "../core/scene.js";
+import { renderer, scene, sun } from "../core/scene.js";
+import { invalidateShadow } from "../core/shadow-update.js";
 import { setViewMode } from "../view/view-modes.js";
 import { firstVisibleRaycastHit } from "../view/raycast-hit-filter.js";
 import { patchGlbMaterials } from "../model/glb-material-patch.js";
@@ -24,6 +25,7 @@ import { disposeUnusedWorkbenchEdit } from "./workbench-resource-lifecycle.js";
 import { readSourceMaterialMaps, sourceMapSettings } from "./workbench-source-maps.js";
 import { createWorkbenchSpherePreview } from "./workbench-sphere-preview.js";
 import { getMaterialWorkbenchAccess } from "../model/material-workbench-policy.js";
+import { createWaterPreview, renderWaterPreview } from "../view/workbench-water.js";
 import { CLEAR_GLASS, glassProfileExtras } from "../model/clear-glass-profile.js";
 import { MAP_TYPES, classifyMap, normalMapAlternatives, preparedMapImages } from "./workbench-map-types.js";
 
@@ -36,6 +38,8 @@ const baselineGeometries = new Map();
 let gltf = null;
 let sourceFile = null;
 let selectedIndex = null;
+let selectedObject = null;
+let waterPreview = null;
 let packageImages = {};
 let unassignedMaps = [];
 let sourceMaps = null;
@@ -93,6 +97,7 @@ panel.innerHTML = `<div class="workbench-header">
       <label class="workbench-type-label"><span>TYPE</span><select id="workbenchType">
         <option value="surface">SURFACE</option><option value="metal">POLISHED METAL</option>
         <option value="lacquered">LACQUERED</option><option value="glass">GLASS</option>
+        <option value="water">WATER</option>
       </select></label>
       <label class="workbench-color-label"><span>COLOR</span><input id="workbenchColor" type="color" value="#ffffff" aria-label="Material color"></label>
     </div>
@@ -147,7 +152,7 @@ function updateWorkbenchAccess() {
   const locked = Boolean(State.model) && !access.canEdit;
   $("workbenchLockMessage").hidden = !locked;
   $("workbenchEditor").hidden = locked;
-  spherePreview.setVisible(Boolean(panel.open) && !locked);
+  spherePreview.setVisible(Boolean(panel.open) && !locked && $("workbenchType").value !== "water");
   updateButtons();
   return access;
 }
@@ -157,7 +162,6 @@ function setWorkbenchOpen(open) {
   panel.hidden = !open;
   entry?.setAttribute("aria-pressed", String(open));
   showValues();
-  spherePreview.setVisible(open && !$("workbenchEditor").hidden);
 }
 
 function toggleWorkbench() {
@@ -174,10 +178,11 @@ entry?.addEventListener("click", toggleWorkbench);
 
 function updateButtons() {
   const access = currentAccess();
-  $("workbenchApply").disabled = selectedIndex === null || busy || loadingMaps || mapLoadFailed || !access.canEdit;
+  const water = $("workbenchType").value === "water";
+  $("workbenchApply").disabled = selectedIndex === null || busy || (!water && (loadingMaps || mapLoadFailed)) || !access.canEdit;
   $("workbenchUndo").disabled = !lastAction || busy || !access.canEdit;
   $("workbenchReset").disabled =
-    selectedIndex === null || !edits.has(selectedIndex) || busy || !access.canEdit;
+    selectedIndex === null || (!hasSelectedWater() && !edits.has(selectedIndex)) || busy || !access.canEdit;
   const mapsDisabled = busy || loadingMaps || !access.canEdit ||
     !["surface", "lacquered"].includes($("workbenchType").value);
   $("workbenchFiles").disabled = mapsDisabled;
@@ -197,14 +202,26 @@ export function isWorkbenchBusy() {
   return busy;
 }
 
+export function renderWorkbenchWater() {
+  return Boolean(waterPreview && State.currentMode === "original" &&
+    !State.pathTracerActive && !State.sectionEnabled &&
+    renderWaterPreview(waterPreview, renderer, scene, State.camera));
+}
+
+function hasSelectedWater() {
+  return Boolean(waterPreview && waterPreview.source === selectedObject);
+}
+
 function updateModeControls() {
   const glass = $("workbenchType").value === "glass";
+  const water = $("workbenchType").value === "water";
   const usesMaps =
     $("workbenchType").value === "surface" || $("workbenchType").value === "lacquered";
   $("workbenchGlassTransparencyRow").hidden = !glass;
   $("workbenchGlassTransparency").disabled = !glass;
   $("workbenchFiles").disabled = !usesMaps;
-  $("workbenchColor").disabled = false;
+  $("workbenchColor").disabled = water;
+  $("workbenchRoughness").disabled = water;
   for (const id of textureControls) $(id).disabled = !usesMaps;
 }
 
@@ -269,6 +286,7 @@ function captureMaterial(index) {
 }
 
 function restoreMaterial(snapshot) {
+  if ("waterBefore" in snapshot) waterPreview = snapshot.waterBefore;
   for (const { object, material, geometry, originalMaterial } of snapshot.objects) {
     object.material = material;
     object.geometry = geometry;
@@ -291,6 +309,9 @@ function disposeEditResourcesIfUnused(edit) {
 
 function disposeSnapshotResourcesIfUnused(snapshot) {
   disposeEditResourcesIfUnused(snapshot?.edit);
+  if (snapshot?.waterBefore && snapshot.waterBefore !== waterPreview &&
+      snapshot.waterBefore !== lastAction?.waterBefore)
+    snapshot.waterBefore.dispose();
 }
 
 async function select(object, { loadSourceMaps = true } = {}) {
@@ -306,6 +327,7 @@ async function select(object, { loadSourceMaps = true } = {}) {
   unassignedMaps = [];
   clearSpherePreview();
   selectedIndex = index;
+  selectedObject = object;
   const name = gltf.parser.json.materials[index]?.name || `MATERIAL ${index}`;
   $("workbenchMaterial").textContent = `${name} · #${index}`;
   const saved = edits.get(index);
@@ -342,6 +364,7 @@ async function select(object, { loadSourceMaps = true } = {}) {
       ? `#${material.color.getHexString(THREE.SRGBColorSpace)}`
       : "#ffffff";
   }
+  if (hasSelectedWater()) $("workbenchType").value = "water";
   showMaps();
   showValues();
   updateModeControls();
@@ -493,6 +516,8 @@ async function refreshSpherePreview() {
 }
 
 function showValues() {
+  const water = $("workbenchType").value === "water";
+  spherePreview.setVisible(Boolean(panel.open) && !$("workbenchEditor").hidden && !water);
   $("workbenchRoughnessValue").textContent = Number(
     $("workbenchRoughness").value
   ).toFixed(2);
@@ -716,13 +741,36 @@ function editableMaterial(original) {
 }
 
 async function apply() {
-  if (busy || loadingMaps || mapLoadFailed || selectedIndex === null || !gltf || !sourceFile) return;
+  const water = $("workbenchType").value === "water";
+  if (busy || (!water && (loadingMaps || mapLoadFailed)) || selectedIndex === null || !gltf || !sourceFile) return;
   if (!currentAccess().canEdit) {
     status("THIS MODEL IS VIEW-ONLY");
     return;
   }
   if (State.pathTracerActive) {
     status("EXIT PATH TRACER BEFORE EDITING");
+    return;
+  }
+  if (water) {
+    if (State.sectionEnabled) {
+      status("TURN OFF SECTION TO PREVIEW WATER");
+      return;
+    }
+    try {
+      if (!hasSelectedWater()) {
+        const next = createWaterPreview(selectedObject);
+        const discardedAction = lastAction;
+        lastAction = { waterBefore: waterPreview, waterOnly: true, objects: [] };
+        waterPreview = next;
+        disposeSnapshotResourcesIfUnused(discardedAction);
+      }
+      if (State.currentMode !== "original") setViewMode("original");
+      invalidateShadow(sun.shadow);
+      status("WATER · RASTER PREVIEW ONLY");
+      updateButtons();
+    } catch (error) {
+      status(`COULD NOT APPLY: ${error.message}`);
+    }
     return;
   }
   const operation = captureWorkbenchOperation(selectedIndex, gltf, State.model);
@@ -876,6 +924,10 @@ async function apply() {
       meterUvs: deduplicateMeterUvs(meterUvs),
       materialIndices: materialTargets(materialIndex)
     });
+    if (hasSelectedWater()) {
+      before.waterBefore = waterPreview;
+      waterPreview = null;
+    }
     setViewMode("original");
     lastAction = before;
     disposeSnapshotResourcesIfUnused(discardedAction);
@@ -1039,21 +1091,42 @@ export async function saveWorkbenchGlb() {
 
 function undo() {
   if (busy || !lastAction) return;
+  if (State.pathTracerActive) {
+    status("EXIT PATH TRACER BEFORE EDITING");
+    return;
+  }
   const previous = lastAction;
+  const discardedWater = waterPreview;
   const discardedEdit = edits.get(previous.index);
   lastAction = null;
-  restoreMaterial(previous);
+  if (previous.waterOnly) {
+    waterPreview = previous.waterBefore;
+    invalidateShadow(sun.shadow);
+    if (selectedObject) select(selectedObject);
+  } else {
+    restoreMaterial(previous);
+    if (selectedIndex === previous.index && previous.objects[0])
+      select(selectedObject ?? previous.objects[0].object);
+  }
+  if (discardedWater !== waterPreview) discardedWater?.dispose();
   disposeEditResourcesIfUnused(discardedEdit);
-  if (selectedIndex === previous.index && previous.objects[0])
-    select(previous.objects[0].object);
   status("");
   updateButtons();
 }
 
 function resetMaterial() {
-  if (busy || selectedIndex === null || !edits.has(selectedIndex)) return;
+  if (busy || selectedIndex === null || (!hasSelectedWater() && !edits.has(selectedIndex))) return;
   if (State.pathTracerActive) {
     status("EXIT PATH TRACER BEFORE RESETTING");
+    return;
+  }
+  if (hasSelectedWater()) {
+    const discardedAction = lastAction;
+    lastAction = { waterBefore: waterPreview, waterOnly: true, objects: [] };
+    waterPreview = null;
+    invalidateShadow(sun.shadow);
+    disposeSnapshotResourcesIfUnused(discardedAction);
+    select(selectedObject);
     return;
   }
   const previous = captureMaterial(selectedIndex);
@@ -1189,6 +1262,7 @@ window.addEventListener("dropview:model-loaded", event => {
   gltf = event.detail.gltf;
   sourceFile = event.detail.file;
   selectedIndex = null;
+  selectedObject = null;
   $("workbenchType").value = "surface";
   packageImages = {};
   unassignedMaps = [];
@@ -1234,6 +1308,9 @@ window.addEventListener("dropview:model-cleared", event => {
   gltf = null;
   sourceFile = null;
   selectedIndex = null;
+  selectedObject = null;
+  for (const preview of new Set([waterPreview, lastAction?.waterBefore])) preview?.dispose();
+  waterPreview = null;
   packageImages = {};
   unassignedMaps = [];
   clearSpherePreview();

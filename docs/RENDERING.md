@@ -25,6 +25,16 @@ Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. Web
 - WebGL/WebGPU shadow-catcher appearance is calibrated separately. WebGPU keeps its shadow pipeline allocated when SHADOW/WIRE toggles change; toggling only the contribution avoids stale depth-texture/shader state.
 - B&W uses thresholded direct sunlight, avoiding HDRI fill erasing self-shadows. Glass/cutouts have dedicated behavior; black-background mode is reversible.
 
+## Experimental water preview
+
+Workbench WATER replaces one selected horizontal mesh for the raster ORIGINAL
+draw only. Three.js r187 uses `Water2` (512×512 planar reflection and refraction
+passes) on WebGL and `Water2Mesh` (planar reflection and viewport refraction)
+on WebGPU. Both use local procedural ripple maps at metre scale. The pass is
+skipped for hidden groups, SECTION, other display styles and path tracing. The
+source material and geometry remain the basis for export. The pinned WebGPU
+adapter collects the add-on's reflector nodes for disposal with the preview.
+
 ## WebGPU tuning
 
 Debug WEBGPU TUNING exposes **GLASS BLUR**, 0–1, default **0.25**. Changes update a shared shader uniform live without rebuilding or recompiling; SAVE/COPY JSON/RESET include `glassBlur`. 1 restores upstream mip selection, 0 removes roughness-driven mip blur (texture filtering remains). Like other tuning controls, it is disabled during path tracing. `webgpu-lab/transmission-blur.js` injects the uniform with a version-checked Vite transform targeting only Three.js' raster `getTransmissionSample`; authored materials, exports and path-tracer shading are unchanged. This globally reduces rough transmission blur in the WebGPU raster preview, including intentionally rough glass.

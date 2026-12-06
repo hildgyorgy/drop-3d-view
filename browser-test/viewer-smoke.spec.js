@@ -5,6 +5,84 @@ import { readGlb } from "../js/model/glb-material-patch.js";
 
 const modelPath = fileURLToPath(new URL("../demo/demo_house_2.glb", import.meta.url));
 
+function poolFixture() {
+  const positions = [-3, 0, -2, -3, 0, 2, 3, 0, 2, -3, 0, -2, 3, 0, 2, 3, 0, -2];
+  const binary = Buffer.alloc(positions.length * 4);
+  positions.forEach((value, i) => binary.writeFloatLE(value, i * 4));
+  const document = {
+    asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0, 1, 2] }],
+    nodes: [{ mesh: 0, translation: [0, 0.6, 0] }, { mesh: 1 },
+      { mesh: 2, translation: [1, 0.01, 0], scale: [0.25, 1, 1] }],
+    meshes: [0, 1, 2].map(material => ({ primitives: [{ attributes: { POSITION: 0 }, material }] })),
+    materials: [
+      { name: "Pool surface", pbrMetallicRoughness: { baseColorFactor: [0.03, 0.2, 0.42, 1], metallicFactor: 0 } },
+      { pbrMetallicRoughness: { baseColorFactor: [0.65, 0.48, 0.27, 1], metallicFactor: 0 } },
+      { pbrMetallicRoughness: { baseColorFactor: [0.05, 0.02, 0.01, 1], metallicFactor: 0 } }
+    ],
+    buffers: [{ byteLength: binary.length }], bufferViews: [{ buffer: 0, byteLength: binary.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 6, type: "VEC3", min: [-3, 0, -2], max: [3, 0, 2] }]
+  };
+  const json = Buffer.from(JSON.stringify(document));
+  const jsonLength = (json.length + 3) & ~3;
+  const glb = Buffer.alloc(28 + jsonLength + binary.length, 32);
+  glb.write("glTF");
+  glb.writeUInt32LE(2, 4);
+  glb.writeUInt32LE(glb.length, 8);
+  glb.writeUInt32LE(jsonLength, 12);
+  glb.write("JSON", 16);
+  json.copy(glb, 20);
+  glb.writeUInt32LE(binary.length, 20 + jsonLength);
+  glb.writeUInt32LE(0x004e4942, 24 + jsonLength);
+  binary.copy(glb, 28 + jsonLength);
+  return { name: "pool.glb", mimeType: "model/gltf-binary", buffer: glb };
+}
+
+for (const backend of ["webgl", "webgpu"]) {
+  test(`Workbench animates pool water in ${backend} and restores it on undo`, async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
+    if (backend === "webgpu") {
+      const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
+      if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(adapter).toBe(true);
+      else test.skip(!adapter, "WebGPU adapter unavailable");
+    }
+    await page.setInputFiles("#fileInput", poolFixture());
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#aboutButton").click();
+    await page.locator("#materialWorkbenchEntry").click();
+    await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
+    await expect(page.locator("#workbenchMaterial")).toContainText("Pool surface");
+    await expect(page.locator("#workbenchApply")).toBeEnabled();
+    const frame = async path => {
+      const png = await page.screenshot({ clip: { x: 550, y: 360, width: 180, height: 80 }, path });
+      return page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(36, 16);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        return [...ctx.getImageData(0, 0, canvas.width, canvas.height).data];
+      }, png.toString("base64"));
+    };
+    const difference = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
+    const original = await frame();
+    await page.locator("#workbenchType").selectOption("water");
+    await page.locator("#workbenchApply").click();
+    await expect(page.locator("#workbenchStatus")).toHaveText("WATER · RASTER PREVIEW ONLY");
+    await expect.poll(async () => difference(await frame(), original)).toBeGreaterThan(5);
+    const animated = await frame(testInfo.outputPath("water.png"));
+    await expect.poll(async () => difference(await frame(), animated)).toBeGreaterThan(0.1);
+    await page.locator("#workbenchUndo").click();
+    await expect.poll(async () => difference(await frame(), original)).toBeLessThan(2);
+    await expect(page.locator("#workbenchType")).toHaveValue("surface");
+    expect(errors).toEqual([]);
+  });
+}
+
 test("Workbench classifies dropped maps, accepts manual roles and exports DX normals with ARM AO", async ({ page }) => {
   const backend = process.env.DVR_TEST_RENDERER ?? "webgl";
   const errors = [];

@@ -15,6 +15,7 @@ const replacementModules = new Map([
   ["js/view/window-lights.js", "webgpu-lab/full-window-lights.js"],
   ["js/view/view-modes.js", "webgpu-lab/full-view-modes.js"],
   ["js/ui/adaptive-contrast.js", "webgpu-lab/full-contrast.js"],
+  ["js/view/workbench-water-renderer.js", "webgpu-lab/full-workbench-water-renderer.js"],
   ["js/ui/workbench-preview-renderer.js", "webgpu-lab/full-workbench-preview-renderer.js"]
 ]);
 
@@ -30,6 +31,15 @@ export default defineConfig({
     {
       name: "drop-view-webgpu-full-adapters",
       enforce: "pre",
+      transform(code, id) {
+        if (!id.split("?")[0].endsWith("/three/examples/jsm/objects/Water2Mesh.js")) return null;
+        // The addon owns a reflector per compiled graph but exposes no disposal API.
+        const declaration = "const reflectionSampler = reflector();";
+        if (code.split(declaration).length !== 2)
+          this.error("Recheck Water2Mesh reflector disposal for this Three.js version.");
+        return code.replace(declaration, `${declaration}
+          ( this.waterBody.dropViewReflectors ??= new Set() ).add( reflectionSampler );`);
+      },
       resolveId(source, importer) {
         if (!importer || !source.startsWith(".")) return null;
         const resolved = path.resolve(

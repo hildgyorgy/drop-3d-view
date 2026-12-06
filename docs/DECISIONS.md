@@ -40,6 +40,10 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 **Problem:** new world-size texture mapping must not destroy authored UVs. **Decision:** keep source UV0 and append a separate meter-projected UV1. Box-projection seams on curved surfaces and occupied/incompatible UV1 cases are explicit limitations. The WebGL tracer's UV alias is temporary geometry, not loss of the source map. Anti-tiling and broader mapping changes are deferred.
 
+## Keep animated pool water a surface preview
+
+WATER uses the selected horizontal mesh footprint with Three.js r187 Water2 on WebGL and Water2Mesh on WebGPU. A shared-material edit could animate unrelated surfaces, so the first version targets one mesh and retains its underlying material for sectioning, path tracing and export. Revisit persistence if users need to reopen a scene with the effect. A Cycles water material requires separate visual verification.
+
 ## Deliberate UI ownership
 
 FILE owns GLB import/save and opens beneath its button. Optional Workbench, tape and Blender tools live under i. Render scenes belong to the Blender panel's IMPORT / EXPORT tab; native connection/job controls belong to RENDER. Hide only that tab on phones/tablets, not on narrow desktop windows. Keep panels nonmodal, concise and consistent; preserving easy live presentation is the design goal.

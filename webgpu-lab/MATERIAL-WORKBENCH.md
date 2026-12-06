@@ -1,8 +1,9 @@
 # Material Workbench
 
 Open the standalone viewer's red **i** panel and choose **MATERIAL WORKBENCH**.
-Click a visible model surface to select its glTF material. Every primitive
-sharing that material is edited together. Embedded viewers never load the
+Click a visible model surface to select its glTF material. Material edits affect
+every primitive sharing that material. The WATER preview targets the clicked
+mesh only. Embedded viewers never load the
 Workbench. The built-in demos allow the complete editing preview but keep
 **FILE → SAVE GLB** disabled.
 
@@ -61,6 +62,19 @@ removed. UNDO/RESET restore previous/original materials. TEXTURE SIZE sets the r
 one aligned set. Click
 **APPLY** for a live preview in ORIGINAL mode, then **FILE → SAVE GLB** to download
 `*_pbr.glb`. The Workbench itself offers APPLY, UNDO and RESET; saving is in the FILE popup beneath its button.
+
+## Experimental WATER preview
+
+Click a separate horizontal mesh at the waterline and select **WATER → APPLY**.
+The preview uses that mesh's footprint with animated ripple normals, reflection
+and refraction. Click a different horizontal mesh and apply WATER to move the
+effect there. One surface is active at a time. **UNDO** reverses the last
+Workbench action and **RESET** on the active water surface removes its preview.
+WATER appears in raster ORIGINAL with SECTION off. The source material remains
+in GLB and `.dvrender` exports, path tracing and other view modes. Reopening the
+model or recovering the renderer clears the preview.
+
+## Texture mapping and exports
 
 After CLEAR MAPS, newly uploaded maps use real-world metre mapping instead of scaling the exporter's
 original UVs. The preview projects from mesh positions and

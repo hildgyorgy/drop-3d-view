@@ -96,7 +96,8 @@ function animate(time) {
   if (!State.pathTracerActive && !measurements?.isMeasurementDragging())
     State.controls.update();
 
-  if (!renderPhoto1()) renderer.render(scene, State.camera);
+  if (!renderPhoto1() && !materialWorkbench?.renderWorkbenchWater())
+    renderer.render(scene, State.camera);
 
   updatePerformanceStats(time, getPhoto1Stats());
   updateAdaptiveContrast(time);
