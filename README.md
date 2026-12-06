@@ -39,7 +39,7 @@ Drop JPEG/PNG maps individually or together. Editable categories support color, 
 
 Demos can be edited but not saved as GLB. Explicit exporter editing policy can make a model view-only. Workbench and measurement editing are unavailable in embedded viewers. See the [Workbench specification](webgpu-lab/MATERIAL-WORKBENCH.md).
 
-**WATER** is an experimental live preview. Select a separate horizontal pool surface, then apply WATER to see subtle ripples, reflections and refraction in ORIGINAL. The effect applies to that surface only and can be undone. Saved scenes and images rendered with path tracing use the underlying material.
+**WATER** is an experimental live preview. Click a horizontal pool surface, then apply WATER to see subtle ripples, reflections and refraction in ORIGINAL. Only the connected horizontal patch changes, even when the mesh includes other faces. Saved scenes and path tracing use the underlying material.
 
 ## Render scenes and the native companion
 

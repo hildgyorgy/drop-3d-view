@@ -12,7 +12,7 @@
 
 ## Implemented but experimental / bounded
 
-- Workbench WATER previews one selected, separate horizontal mesh in raster ORIGINAL. WebGL uses Water2 and debug WebGPU uses Water2Mesh. UNDO and RESET work in the Workbench. Path tracing, GLB and `.dvrender` continue to use the underlying material.
+- Workbench WATER previews one connected horizontal patch in raster ORIGINAL, even within a mesh containing other faces. WebGL uses Water2 and debug WebGPU uses Water2Mesh. UNDO and RESET work in the Workbench. Path tracing, GLB and `.dvrender` continue to use the underlying material.
 
 - WebGPU path tracing uses **12 general bounces**, **0.01 roughness** for exporter-marked clear glass, and **0.35 glossy filtering**. The user selected these values after checking overlapping glass and detail through the windows.
 
@@ -40,7 +40,7 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
-| **2026-12-06, Workbench WATER** | Rebuilt both public packages locally. **161 unit / 9 WebKit smoke checks passed** with a required WebGPU adapter. The pool fixture showed changing rendered pixels and restoration on UNDO on both backends. Inspected fixture captures. Large-model cost, real Safari and mobile remain unverified for WATER. |
+| **2026-12-06, Workbench WATER** | Initial preview passed 161 unit and 9 WebKit smoke checks with a required WebGPU adapter. The connected-face fix rebuilt both public packages and passed 161 unit and 4 targeted Workbench smoke checks. The grouped pool fixture showed changing rendered pixels and restoration on UNDO on both backends. Large-model cost, real Safari and mobile remain unverified for WATER. |
 | **2026-12-05, WebGPU glass** | The user verified that 12 bounces removed abrupt darkening and selected 0.01 roughness with 0.35 glossy filtering for clear glass. The final local build passed 161 unit checks and the WebKit kernel-switch smoke check with a required WebGPU adapter. Visual confirmation applies to the tested scene. |
 | **2026-12-05, debug kernel picker** | **161 unit / 7 WebKit smoke checks passed** with a required WebGPU adapter. Covered both kernels accumulating, live switch without page reload, selection persistence across device recovery, and normal WebGL rendering. Rebuilt the public packages locally. An unavailable-WebGPU startup probe made no request for the WebGL bundle. |
 | **2026-12-05, native Safari 27.2** | Both kernels rendered the demo in separate foreground runs. The earlier Playwright WebKit zero-sample stall was not reproduced. See [rendering](RENDERING.md#in-app-path-tracing) for buffer sizes, budgets and timing limits. |

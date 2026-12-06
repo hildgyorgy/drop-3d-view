@@ -65,9 +65,10 @@ one aligned set. Click
 
 ## Experimental WATER preview
 
-Click a separate horizontal mesh at the waterline and select **WATER → APPLY**.
-The preview uses that mesh's footprint with animated ripple normals, reflection
-and refraction. Click a different horizontal mesh and apply WATER to move the
+Click a horizontal face at the waterline and select **WATER → APPLY**.
+The preview uses the connected coplanar triangles in the clicked mesh, including
+triangles with coincident edges split by UV seams. Other faces of that mesh keep
+their original appearance. Click a different horizontal face and apply WATER to move the
 effect there. One surface is active at a time. **UNDO** reverses the last
 Workbench action and **RESET** on the active water surface removes its preview.
 WATER appears in raster ORIGINAL with SECTION off. The source material remains

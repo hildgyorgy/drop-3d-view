@@ -39,6 +39,7 @@ let gltf = null;
 let sourceFile = null;
 let selectedIndex = null;
 let selectedObject = null;
+let selectedFace = null;
 let waterPreview = null;
 let packageImages = {};
 let unassignedMaps = [];
@@ -209,7 +210,7 @@ export function renderWorkbenchWater() {
 }
 
 function hasSelectedWater() {
-  return Boolean(waterPreview && waterPreview.source === selectedObject);
+  return Boolean(waterPreview?.source === selectedObject && waterPreview?.faces.has(selectedFace));
 }
 
 function updateModeControls() {
@@ -314,7 +315,7 @@ function disposeSnapshotResourcesIfUnused(snapshot) {
     snapshot.waterBefore.dispose();
 }
 
-async function select(object, { loadSourceMaps = true } = {}) {
+async function select(object, { loadSourceMaps = true, face = object === selectedObject ? selectedFace : null } = {}) {
   if (busy) return;
   const index = materialIndexFor(object);
   if (!Number.isInteger(index)) return;
@@ -328,6 +329,7 @@ async function select(object, { loadSourceMaps = true } = {}) {
   clearSpherePreview();
   selectedIndex = index;
   selectedObject = object;
+  selectedFace = face;
   const name = gltf.parser.json.materials[index]?.name || `MATERIAL ${index}`;
   $("workbenchMaterial").textContent = `${name} · #${index}`;
   const saved = edits.get(index);
@@ -419,7 +421,7 @@ function onCanvasClick(event) {
       sectionPlane: State.sectionPlane
     }
   );
-  if (hit) select(hit.object);
+  if (hit) select(hit.object, { face: hit.faceIndex });
 }
 
 function showMaps() {
@@ -758,7 +760,7 @@ async function apply() {
     }
     try {
       if (!hasSelectedWater()) {
-        const next = createWaterPreview(selectedObject);
+        const next = createWaterPreview(selectedObject, selectedFace);
         const discardedAction = lastAction;
         lastAction = { waterBefore: waterPreview, waterOnly: true, objects: [] };
         waterPreview = next;
@@ -1263,6 +1265,7 @@ window.addEventListener("dropview:model-loaded", event => {
   sourceFile = event.detail.file;
   selectedIndex = null;
   selectedObject = null;
+  selectedFace = null;
   $("workbenchType").value = "surface";
   packageImages = {};
   unassignedMaps = [];
@@ -1309,6 +1312,7 @@ window.addEventListener("dropview:model-cleared", event => {
   sourceFile = null;
   selectedIndex = null;
   selectedObject = null;
+  selectedFace = null;
   for (const preview of new Set([waterPreview, lastAction?.waterBefore])) preview?.dispose();
   waterPreview = null;
   packageImages = {};

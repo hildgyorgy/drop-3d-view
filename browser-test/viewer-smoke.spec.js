@@ -6,21 +6,28 @@ import { readGlb } from "../js/model/glb-material-patch.js";
 const modelPath = fileURLToPath(new URL("../demo/demo_house_2.glb", import.meta.url));
 
 function poolFixture() {
-  const positions = [-3, 0, -2, -3, 0, 2, 3, 0, 2, -3, 0, -2, 3, 0, 2, 3, 0, -2];
+  const plane = [-3, 0, -2, -3, 0, 2, 3, 0, 2, -3, 0, -2, 3, 0, 2, 3, 0, -2];
+  // The selected water plane shares its GLB primitive with a wall and a
+  // disconnected, coplanar surface, as can happen with grouped exports.
+  const positions = [...plane, -3, 0, -2, -3, 1, -2, -3, 0, 2,
+    3.2, 0, -2, 3.2, 0, 2, 3.8, 0, 2];
   const binary = Buffer.alloc(positions.length * 4);
   positions.forEach((value, i) => binary.writeFloatLE(value, i * 4));
   const document = {
     asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0, 1, 2] }],
     nodes: [{ mesh: 0, translation: [0, 0.6, 0] }, { mesh: 1 },
       { mesh: 2, translation: [1, 0.01, 0], scale: [0.25, 1, 1] }],
-    meshes: [0, 1, 2].map(material => ({ primitives: [{ attributes: { POSITION: 0 }, material }] })),
+    meshes: [0, 1, 2].map(material => ({ primitives: [{ attributes: { POSITION: material === 0 ? 1 : 0 }, material }] })),
     materials: [
       { name: "Pool surface", pbrMetallicRoughness: { baseColorFactor: [0.03, 0.2, 0.42, 1], metallicFactor: 0 } },
       { pbrMetallicRoughness: { baseColorFactor: [0.65, 0.48, 0.27, 1], metallicFactor: 0 } },
       { pbrMetallicRoughness: { baseColorFactor: [0.05, 0.02, 0.01, 1], metallicFactor: 0 } }
     ],
     buffers: [{ byteLength: binary.length }], bufferViews: [{ buffer: 0, byteLength: binary.length }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: 6, type: "VEC3", min: [-3, 0, -2], max: [3, 0, 2] }]
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 6, type: "VEC3", min: [-3, 0, -2], max: [3, 0, 2] },
+      { bufferView: 0, componentType: 5126, count: positions.length / 3, type: "VEC3", min: [-3, 0, -2], max: [3.8, 1, 2] }
+    ]
   };
   const json = Buffer.from(JSON.stringify(document));
   const jsonLength = (json.length + 3) & ~3;
