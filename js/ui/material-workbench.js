@@ -45,7 +45,7 @@ let selectedObject = null;
 let selectedFace = null;
 let waterPreview = null;
 let grassPreviews = new Map();
-const grassDefaults = { density: 100, width: 100, height: 6 };
+const grassDefaults = { density: 1, width: 100, height: 6 };
 let packageImages = {};
 let unassignedMaps = [];
 let sourceMaps = null;
@@ -112,7 +112,7 @@ panel.innerHTML = `<div class="workbench-header">
     <section class="workbench-texture-settings" aria-labelledby="workbenchTextureTitle">
     <h3 id="workbenchTextureTitle" class="workbench-field-label">TEXTURE SETTINGS</h3>
     <div id="workbenchGrassControls" hidden>
-      <label>DENSITY <input id="workbenchGrassDensity" type="range" min="0" max="${MAX_GRASS_DENSITY}" step="5" value="100"><output>100%</output></label>
+      <label>DENSITY <input id="workbenchGrassDensity" type="range" min="0" max="${MAX_GRASS_DENSITY}" step="0.05" value="${grassDefaults.density}"><output>${grassDefaults.density}×</output></label>
       <label>WIDTH <input id="workbenchGrassWidth" type="range" min="25" max="200" step="5" value="100"><output>100%</output></label>
       <label>HEIGHT <input id="workbenchGrassHeight" type="range" min="1" max="18" step="1" value="6"><output>6 cm</output></label>
     </div>
@@ -606,10 +606,12 @@ async function refreshSpherePreview() {
   }
 }
 
+const grassUnits = { density: "×", width: "%", height: " cm" };
+
 function showValues() {
   spherePreview.setVisible(Boolean(panel.open) && !$("workbenchEditor").hidden && !isSurfacePreviewType());
   for (const [key, input] of Object.entries(grassControls)) {
-    const text = `${input.value}${key === "height" ? " cm" : "%"}`;
+    const text = `${input.value}${grassUnits[key]}`;
     input.nextElementSibling.textContent = text;
     input.setAttribute("aria-valuetext", text);
   }

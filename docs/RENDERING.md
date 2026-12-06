@@ -30,8 +30,9 @@ Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. Web
 Workbench WATER replaces the selected connected planar patch of a mesh for
 the raster ORIGINAL draw only. Three.js r187 uses `Water2` (512×512 planar reflection and refraction
 passes) on WebGL and `Water2Mesh` (planar reflection and viewport refraction)
-on WebGPU. Both use local procedural ripple maps with a two-metre repeat,
-gentle normal slopes and anisotropic mip filtering to reduce shimmer at grazing
+on WebGPU. Both use local procedural ripple maps that blend several directions
+and wavelengths over an eight-metre repeat, with gentle normal slopes and
+anisotropic mip filtering to reduce shimmer at grazing
 angles. A raster depth bias gives the water priority over coincident triangles
 without raising the waterline. The pass is
 skipped for hidden groups, SECTION, other display styles and path tracing. The
@@ -52,8 +53,9 @@ geometry outside the selected patch is retained.
 GRASS uses the Workbench's shared-material selection and raster-only replacement.
 World-space procedural colour covers all matching meshes without repeating a
 source tile. Upward-facing triangles get deterministic area-weighted instances
-of short grass tufts. The density range is 0–400%, with up to 24,000 instances
-per material at 400%. Blade width and nominal height are independent controls.
+of short grass tufts. Density multiplies the default tuft count from 0× to 10×,
+with up to 60,000 instances per material at 10×. Blade width and nominal height
+are independent controls.
 Grass receives scene shadows. The preview skips SECTION, hidden groups and
 path tracing. It adds no asset downloads.
 

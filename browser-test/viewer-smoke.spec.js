@@ -75,7 +75,8 @@ for (const backend of ["webgl", "webgpu"]) {
     await expect(page.locator("#workbenchMaterial")).toContainText("Pool surface");
 
     await page.locator("#workbenchType").selectOption("grass");
-    for (const [id, value, label] of [["Density", "0", "0%"], ["Width", "150", "150%"], ["Height", "12", "12 cm"]]) {
+    await expect(page.locator("#workbenchGrassDensity")).toHaveAttribute("aria-valuetext", "1×");
+    for (const [id, value, label] of [["Density", "0", "0×"], ["Width", "150", "150%"], ["Height", "12", "12 cm"]]) {
       const input = page.locator(`#workbenchGrass${id}`);
       await input.fill(value);
       await expect(input).toHaveAttribute("aria-valuetext", label);
@@ -95,8 +96,8 @@ for (const backend of ["webgl", "webgpu"]) {
       }, png.toString("base64"));
     };
     await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
-    await page.locator("#workbenchGrassDensity").fill("400");
-    await expect(page.locator("#workbenchGrassDensity")).toHaveAttribute("aria-valuetext", "400%");
+    await page.locator("#workbenchGrassDensity").fill("10");
+    await expect(page.locator("#workbenchGrassDensity")).toHaveAttribute("aria-valuetext", "10×");
     await page.locator("#workbenchApply").click();
     await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
     await greenMinusBlue(testInfo.outputPath("grass.png"));

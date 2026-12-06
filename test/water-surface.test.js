@@ -88,8 +88,8 @@ test("grass spans shared material meshes with independent density, width and hei
   geometry.rotateX(-Math.PI / 2);
   const meshes = [new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material)];
   meshes[1].position.x = 2;
-  const base = createGrassPreview(meshes, { density: 100, width: 100, height: 6 });
-  const tuned = createGrassPreview(meshes, { density: 50, width: 200, height: 12 });
+  const base = createGrassPreview(meshes, { density: 1, width: 100, height: 6 });
+  const tuned = createGrassPreview(meshes, { density: .5, width: 200, height: 12 });
   assert.deepEqual(tuned.meshes.map(entry => entry.source), meshes);
   for (let i = 0; i < meshes.length; i++) {
     const [ground, grass] = tuned.meshes[i].mesh.children;
@@ -111,7 +111,7 @@ test("grass spans shared material meshes with independent density, width and hei
   tuned.dispose();
 });
 
-test("400% grass density doubles the previous maximum on a large lawn", () => {
+test("grass density scales the capped baseline up to 10× on a large lawn", () => {
   const geometry = new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2);
   const lawn = new THREE.Mesh(geometry);
   const count = density => {
@@ -120,8 +120,9 @@ test("400% grass density doubles the previous maximum on a large lawn", () => {
     preview.dispose();
     return result;
   };
-  assert.equal(count(200), 12000);
-  assert.equal(count(400), 24000);
+  assert.equal(count(1), 6000);
+  assert.equal(count(8), 48000);
+  assert.equal(count(10), 60000);
   geometry.dispose();
   lawn.material.dispose();
 });

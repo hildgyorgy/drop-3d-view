@@ -2,8 +2,20 @@ import * as THREE from "three";
 import { createWaterMesh } from "./workbench-water-renderer.js";
 import { buildWaterPatch, nearestUpwardWaterFace, readWaterTriangles } from "../model/water-surface.js";
 
-const rippleTileMetres = 2;
+const rippleTileMetres = 8;
+const rippleTexelsPerMetre = 32;
 const rippleSlopeStrength = 0.55;
+
+// Integer frequencies wrap seamlessly. A mix of directions and wavelengths
+// breaks up the regular crests while keeping the short ripples at pool scale.
+const rippleWaves = [
+  [[8, 5, .012, 0], [3, -11, .008, 1.8], [19, 9, .004, 2.4],
+    [6, 9, .007, 4.3], [11, -7, .005, .9], [2, -3, .011, 5.2],
+    [1, 2, .009, 2.8]],
+  [[5, 8, .012, 1], [13, -3, .008, 2.5], [-9, 19, .004, .7],
+    [9, 6, .007, 3.8], [-7, 11, .005, 5.1], [3, 2, .011, 1.2],
+    [-2, 1, .009, 4.4]]
+];
 
 function makeSurface(object, faceIndex, sceneSize, suggestUpward) {
   const data = readWaterTriangles(object, sceneSize);
@@ -22,7 +34,7 @@ function makeSurface(object, faceIndex, sceneSize, suggestUpward) {
 }
 
 function rippleNormals(waves) {
-  const size = 64;
+  const size = rippleTileMetres * rippleTexelsPerMetre;
   const bytes = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -52,8 +64,7 @@ function rippleNormals(waves) {
 export function createWaterPreview(source, faceIndex, sceneSize, { suggestUpward = false } = {}) {
   const { surface, center, remainder, faces, quaternion, flow, normal, seedPoint, bounds, nonPlanar,
     faceIndex: selectedFace } = makeSurface(source, faceIndex, sceneSize, suggestUpward);
-  const normalMap0 = rippleNormals([[2, 1, .06, 0], [1, -3, .035, 1.8], [5, 2, .016, 2.4]]);
-  const normalMap1 = rippleNormals([[1, 2, .06, 1], [3, -1, .04, 2.5], [-2, 5, .018, .7]]);
+  const [normalMap0, normalMap1] = rippleWaves.map(rippleNormals);
   try {
     const water = createWaterMesh(surface, {
       normalMap0, normalMap1,

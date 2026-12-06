@@ -83,7 +83,7 @@ Other renderers, including Cycles, use the authored geometry and material.
 
 ## Experimental GRASS preview
 
-Click a lawn surface, select **GRASS**, set **DENSITY** (0–400%), **WIDTH**
+Click a lawn surface, select **GRASS**, set **DENSITY** (0×–10×, default 1×), **WIDTH**
 (25–200%) and **HEIGHT** (1–18 cm nominal), then click **APPLY**. The preview
 applies to every mesh sharing the selected GLB material. Only upward-facing
 triangles grow short 3D blades. A density of zero keeps only the ground colour.
