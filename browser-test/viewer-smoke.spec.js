@@ -75,6 +75,11 @@ for (const backend of ["webgl", "webgpu"]) {
     await expect(page.locator("#workbenchMaterial")).toContainText("Pool surface");
 
     await page.locator("#workbenchType").selectOption("grass");
+    for (const [id, value, label] of [["Density", "0", "0%"], ["Width", "150", "150%"], ["Height", "12", "12 cm"]]) {
+      const input = page.locator(`#workbenchGrass${id}`);
+      await input.fill(value);
+      await expect(input).toHaveAttribute("aria-valuetext", label);
+    }
     await page.locator("#workbenchApply").click();
     await expect(page.locator("#workbenchStatus")).toHaveText("GRASS · RASTER PREVIEW ONLY");
     const greenMinusBlue = async path => {
@@ -90,11 +95,15 @@ for (const backend of ["webgl", "webgpu"]) {
       }, png.toString("base64"));
     };
     await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
+    await page.locator("#workbenchGrassDensity").fill("150");
+    await page.locator("#workbenchApply").click();
+    await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
     await greenMinusBlue(testInfo.outputPath("grass.png"));
     await page.getByRole("button", { name: "REMOVE GRASS" }).click();
     await expect.poll(() => greenMinusBlue()).toBeLessThan(-10);
     await page.locator("#workbenchUndo").click();
     await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
+    await expect(page.locator("#workbenchGrassHeight")).toHaveValue("12");
     expect(errors).toEqual([]);
   });
 }
@@ -216,16 +225,7 @@ for (const backend of ["webgl", "webgpu"]) {
     }
     expect(difference(orbitFrames[0], orbitFrames[2])).toBeGreaterThan(1);
     await expect(page.locator("#workbenchStatus")).toHaveText("WATER · RASTER PREVIEW ONLY");
-    if (backend === "webgpu") {
-      const debug = page.locator("#workbenchWaterDiagnostic");
-      await expect(debug).toBeVisible();
-      for (const mode of ["surface-only", "undistorted", "normal"]) {
-        await debug.selectOption(mode);
-        const pixels = await frame(testInfo.outputPath(`water-debug-${mode}.png`));
-        const shades = pixels.filter((_, i) => i % 4 === 0);
-        expect(Math.max(...shades) - Math.min(...shades)).toBeGreaterThan(10);
-      }
-    }
+    await expect(page.getByText("WATER DEBUG", { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

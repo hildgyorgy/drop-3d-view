@@ -44,7 +44,8 @@ let selectedIndex = null;
 let selectedObject = null;
 let selectedFace = null;
 let waterPreview = null;
-let grassPreview = null;
+let grassPreviews = new Map();
+const grassDefaults = { density: 100, width: 100, height: 6 };
 let packageImages = {};
 let unassignedMaps = [];
 let sourceMaps = null;
@@ -108,15 +109,13 @@ panel.innerHTML = `<div class="workbench-header">
       </select></label>
       <label class="workbench-color-label"><span>COLOR</span><input id="workbenchColor" type="color" value="#ffffff" aria-label="Material color"></label>
     </div>
-    ${renderer.isWebGPURenderer ? `<label id="workbenchWaterDiagnosticRow" class="workbench-type-label" hidden>
-      <span>WATER DEBUG</span><select id="workbenchWaterDiagnostic">
-        <option value="normal">NORMAL</option>
-        <option value="surface-only">HIDE OTHER FACES</option>
-        <option value="undistorted">UNDISTORTED VIEW THROUGH WATER</option>
-      </select>
-    </label>` : ""}
     <section class="workbench-texture-settings" aria-labelledby="workbenchTextureTitle">
     <h3 id="workbenchTextureTitle" class="workbench-field-label">TEXTURE SETTINGS</h3>
+    <div id="workbenchGrassControls" hidden>
+      <label>DENSITY <input id="workbenchGrassDensity" type="range" min="0" max="200" step="5" value="100"><output>100%</output></label>
+      <label>WIDTH <input id="workbenchGrassWidth" type="range" min="25" max="200" step="5" value="100"><output>100%</output></label>
+      <label>HEIGHT <input id="workbenchGrassHeight" type="range" min="1" max="18" step="1" value="6"><output>6 cm</output></label>
+    </div>
     <label>ROUGHNESS <input id="workbenchRoughness" type="range" min="0.02" max="1" step="0.01" value="0.75"><output id="workbenchRoughnessValue">0.75</output></label>
     <label id="workbenchGlassTransparencyRow" hidden>TRANSPARENCY <input id="workbenchGlassTransparency" type="range" min="0.05" max="1" step="0.01" value="0.98"><output id="workbenchGlassTransparencyValue">98%</output></label>
     <label>TEXTURE SIZE <input id="workbenchTileMetres" type="range" min="0.1" max="20" step="0.1" value="2"><output id="workbenchTileMetresValue">2.0 m</output></label>
@@ -131,7 +130,9 @@ panel.innerHTML = `<div class="workbench-header">
   </div>`;
 document.body.append(panel);
 const $ = id => panel.querySelector(`#${id}`);
-const waterDiagnosticControl = $("workbenchWaterDiagnostic");
+const grassControls = {
+  density: $("workbenchGrassDensity"), width: $("workbenchGrassWidth"), height: $("workbenchGrassHeight")
+};
 const spherePreview = createWorkbenchSpherePreview($("workbenchSpherePreview"));
 const status = message => {
   $("workbenchStatus").textContent = message;
@@ -193,9 +194,6 @@ entry?.addEventListener("click", toggleWorkbench);
 
 function updateButtons() {
   const access = currentAccess();
-  const water = $("workbenchType").value === "water";
-  const diagnosticRow = $("workbenchWaterDiagnosticRow");
-  if (diagnosticRow) diagnosticRow.hidden = !water || !hasSelectedWater();
   const waterName = gltf?.parser.json.materials?.[selectedIndex]?.name;
   $("workbenchSuggestWater").hidden = !/^water/i.test(waterName ?? "") || selectedFace === null;
   $("workbenchSuggestWater").disabled = busy || !access.canEdit;
@@ -247,17 +245,22 @@ export function isWorkbenchBusy() {
 }
 
 export function renderWorkbenchSurfaces() {
-  if ((!waterPreview && !grassPreview) || State.currentMode !== "original" ||
+  if ((!waterPreview && !grassPreviews.size) || State.currentMode !== "original" ||
       State.pathTracerActive || State.sectionEnabled) return false;
-  const unmountGrass = grassPreview && mountSurfacePreview(grassPreview, scene, State.camera);
+  const unmountGrass = [];
   try {
-    if (waterPreview && renderWaterPreview(waterPreview, renderer, scene, State.camera, waterDiagnosticControl?.value))
+    for (const preview of grassPreviews.values()) for (const entry of preview.meshes) {
+      if (entry.source === waterPreview?.source) continue;
+      const unmount = mountSurfacePreview(entry, scene, State.camera);
+      if (unmount) unmountGrass.push(unmount);
+    }
+    if (waterPreview && renderWaterPreview(waterPreview, renderer, scene, State.camera))
       return true;
-    if (!unmountGrass) return false;
+    if (!unmountGrass.length) return false;
     renderer.render(scene, State.camera);
     return true;
   } finally {
-    unmountGrass?.();
+    for (const unmount of unmountGrass) unmount();
   }
 }
 
@@ -266,7 +269,7 @@ function hasSelectedWater() {
 }
 
 function hasSelectedGrass() {
-  return Boolean(grassPreview?.source === selectedObject && grassPreview?.faces.has(selectedFace));
+  return grassPreviews.has(selectedIndex);
 }
 
 function isSurfacePreviewType() {
@@ -276,6 +279,10 @@ function isSurfacePreviewType() {
 function updateModeControls() {
   const glass = $("workbenchType").value === "glass";
   const surfacePreview = isSurfacePreviewType();
+  const grass = $("workbenchType").value === "grass";
+  $("workbenchTextureTitle").textContent = grass ? "GRASS SETTINGS" : "TEXTURE SETTINGS";
+  $("workbenchGrassControls").hidden = !grass;
+  for (const id of controls) $(id).closest("label").hidden = grass;
   const usesMaps =
     $("workbenchType").value === "surface" || $("workbenchType").value === "lacquered";
   $("workbenchGlassTransparencyRow").hidden = !glass;
@@ -348,7 +355,20 @@ function captureMaterial(index) {
 
 function restoreSurfacePreviews(snapshot) {
   if ("waterBefore" in snapshot) waterPreview = snapshot.waterBefore;
-  if ("grassBefore" in snapshot) grassPreview = snapshot.grassBefore;
+  if ("grassBefore" in snapshot) grassPreviews = snapshot.grassBefore;
+}
+
+function setGrassPreview(index, preview) {
+  grassPreviews = new Map(grassPreviews);
+  if (preview) grassPreviews.set(index, preview);
+  else grassPreviews.delete(index);
+}
+
+function disposeUnusedGrass(previous) {
+  for (const [index, preview] of previous ?? []) {
+    if (preview !== grassPreviews.get(index) && preview !== lastAction?.grassBefore?.get(index))
+      preview.dispose();
+  }
 }
 
 function restoreMaterial(snapshot) {
@@ -378,9 +398,7 @@ function disposeSnapshotResourcesIfUnused(snapshot) {
   if (snapshot?.waterBefore && snapshot.waterBefore !== waterPreview &&
       snapshot.waterBefore !== lastAction?.waterBefore)
     snapshot.waterBefore.dispose();
-  if (snapshot?.grassBefore && snapshot.grassBefore !== grassPreview &&
-      snapshot.grassBefore !== lastAction?.grassBefore)
-    snapshot.grassBefore.dispose();
+  disposeUnusedGrass(snapshot?.grassBefore);
 }
 
 async function select(object, { loadSourceMaps = true, face = object === selectedObject ? selectedFace : null } = {}) {
@@ -435,7 +453,9 @@ async function select(object, { loadSourceMaps = true, face = object === selecte
       : "#ffffff";
   }
   if (hasSelectedWater()) $("workbenchType").value = "water";
-  if (hasSelectedGrass()) $("workbenchType").value = "grass";
+  if (hasSelectedGrass() && !hasSelectedWater()) $("workbenchType").value = "grass";
+  const savedGrass = grassPreviews.get(index)?.settings ?? grassDefaults;
+  for (const [key, input] of Object.entries(grassControls)) input.value = savedGrass[key];
   showMaps();
   showValues();
   updateModeControls();
@@ -588,6 +608,11 @@ async function refreshSpherePreview() {
 
 function showValues() {
   spherePreview.setVisible(Boolean(panel.open) && !$("workbenchEditor").hidden && !isSurfacePreviewType());
+  for (const [key, input] of Object.entries(grassControls)) {
+    const text = `${input.value}${key === "height" ? " cm" : "%"}`;
+    input.nextElementSibling.textContent = text;
+    input.setAttribute("aria-valuetext", text);
+  }
   $("workbenchRoughnessValue").textContent = Number(
     $("workbenchRoughness").value
   ).toFixed(2);
@@ -829,19 +854,19 @@ async function apply({ suggestUpward = false } = {}) {
       return;
     }
     try {
-      if (suggestUpward || (water ? !hasSelectedWater() : !hasSelectedGrass())) {
+      if (grass || suggestUpward || !hasSelectedWater()) {
         const next = water
           ? createWaterPreview(selectedObject, selectedFace, State.maxModelSize, { suggestUpward })
-          : createGrassPreview(selectedObject, selectedFace, State.maxModelSize);
+          : createGrassPreview(materialObjects(selectedIndex), Object.fromEntries(
+            Object.entries(grassControls).map(([key, input]) => [key, Number(input.value)])));
         const discardedAction = lastAction;
-        lastAction = { waterBefore: waterPreview, grassBefore: grassPreview, surfaceOnly: true, objects: [] };
+        lastAction = { waterBefore: waterPreview, grassBefore: grassPreviews, surfaceOnly: true, objects: [] };
         if (water) {
           waterPreview = next;
           selectedFace = next.faceIndex;
-          if (grassPreview?.source === selectedObject) grassPreview = null;
         } else {
-          grassPreview = next;
-          if (waterPreview?.source === selectedObject) waterPreview = null;
+          setGrassPreview(selectedIndex, next);
+          if (hasSelectedWater()) waterPreview = null;
         }
         disposeSnapshotResourcesIfUnused(discardedAction);
       }
@@ -1013,8 +1038,8 @@ async function apply({ suggestUpward = false } = {}) {
       waterPreview = null;
     }
     if (hasSelectedGrass()) {
-      before.grassBefore = grassPreview;
-      grassPreview = null;
+      before.grassBefore = grassPreviews;
+      setGrassPreview(materialIndex, null);
     }
     setViewMode("original");
     lastAction = before;
@@ -1194,7 +1219,7 @@ function undo() {
   }
   const previous = lastAction;
   const discardedWater = waterPreview;
-  const discardedGrass = grassPreview;
+  const discardedGrass = grassPreviews;
   const discardedEdit = edits.get(previous.index);
   lastAction = null;
   if (previous.surfaceOnly) {
@@ -1207,7 +1232,7 @@ function undo() {
       select(selectedObject ?? previous.objects[0].object);
   }
   if (discardedWater !== waterPreview) discardedWater?.dispose();
-  if (discardedGrass !== grassPreview) discardedGrass?.dispose();
+  disposeUnusedGrass(discardedGrass);
   disposeEditResourcesIfUnused(discardedEdit);
   status("");
   updateButtons();
@@ -1221,9 +1246,9 @@ function resetMaterial() {
   }
   if (hasSelectedWater() || hasSelectedGrass()) {
     const discardedAction = lastAction;
-    lastAction = { waterBefore: waterPreview, grassBefore: grassPreview, surfaceOnly: true, objects: [] };
+    lastAction = { waterBefore: waterPreview, grassBefore: grassPreviews, surfaceOnly: true, objects: [] };
     if (hasSelectedWater()) waterPreview = null;
-    else grassPreview = null;
+    else setGrassPreview(selectedIndex, null);
     invalidateShadow(sun.shadow);
     disposeSnapshotResourcesIfUnused(discardedAction);
     select(selectedObject);
@@ -1319,6 +1344,7 @@ panel.addEventListener("drop", event => {
   acceptFiles(event.dataTransfer.files);
 });
 for (const id of controls) $(id).addEventListener("input", showValues);
+for (const input of Object.values(grassControls)) input.addEventListener("input", showValues);
 $("workbenchColor").addEventListener("input", showValues);
 $("workbenchType").addEventListener("change", event => {
   if (event.target.value === "glass") {
@@ -1363,7 +1389,6 @@ window.addEventListener("dropview:model-loaded", event => {
   gltf = event.detail.gltf;
   sourceFile = event.detail.file;
   selectedIndex = null;
-  if (waterDiagnosticControl) waterDiagnosticControl.value = "normal";
   selectedObject = null;
   selectedFace = null;
   $("workbenchType").value = "surface";
@@ -1417,9 +1442,10 @@ window.addEventListener("dropview:model-cleared", event => {
   selectedIndex = null;
   selectedObject = null;
   selectedFace = null;
-  for (const preview of new Set([waterPreview, lastAction?.waterBefore, grassPreview, lastAction?.grassBefore])) preview?.dispose();
+  for (const preview of new Set([waterPreview, lastAction?.waterBefore,
+    ...grassPreviews.values(), ...(lastAction?.grassBefore?.values() ?? [])])) preview?.dispose();
   waterPreview = null;
-  grassPreview = null;
+  grassPreviews = new Map();
   packageImages = {};
   unassignedMaps = [];
   clearSpherePreview();

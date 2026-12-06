@@ -47,21 +47,15 @@ with the same plane. For a closed shell, the raster preview hides the rest of
 that shell to avoid competing with surrounding walls. Open or disconnected
 geometry outside the selected patch is retained.
 
-After applying WATER in the WebGPU Workbench, **WATER DEBUG** offers a live
-comparison. **HIDE OTHER FACES** hides the remaining triangles of the selected
-mesh while drawing the water. **UNDISTORTED VIEW THROUGH WATER** keeps the
-background visible at its original screen position while retaining the
-animated reflection. **NORMAL** restores the ordinary preview. The comparison
-resets on model load and is excluded from all exports.
-
 ## Experimental grass preview
 
-GRASS uses the connected planar selection and the same raster-only surface
-replacement as WATER. Broad and fine procedural colour variation covers the
-patch without repeating a source tile. A shared, instanced grass tuft uses
-deterministic area-weighted placement, size, rotation and tint, capped at
-12,000 instances. Grass receives scene shadows. The preview skips SECTION,
-hidden groups and path tracing. It adds no asset downloads.
+GRASS uses the Workbench's shared-material selection and raster-only replacement.
+World-space procedural colour covers all matching meshes without repeating a
+source tile. Upward-facing triangles get deterministic area-weighted instances
+of short grass tufts. The density range is 0–200%, with up to 12,000 instances
+per material at 200%. Blade width and nominal height are independent controls.
+Grass receives scene shadows. The preview skips SECTION, hidden groups and
+path tracing. It adds no asset downloads.
 
 ## WebGPU tuning
 

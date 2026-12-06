@@ -7,9 +7,6 @@ export function createWaterMesh(geometry, options) {
   mesh.renderOrder = Infinity;
   return {
     mesh,
-    setRefractionDistortion(enabled) {
-      if (mesh.dropViewRefractionDistortion) mesh.dropViewRefractionDistortion.value = enabled ? 1 : 0;
-    },
     dispose() {
       for (const reflector of mesh.dropViewReflectors ?? []) reflector.dispose();
       mesh.dropViewReflectors?.clear();

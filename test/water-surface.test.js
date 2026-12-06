@@ -12,6 +12,7 @@ const hook = registerHooks({
 });
 const { buildWaterPatch, findSavedWaterSurface, nearestUpwardWaterFace, readWaterTriangles, waterSurfaceRecord } =
   await import("../js/model/water-surface.js");
+const { createGrassPreview } = await import("../js/view/workbench-grass.js");
 hook.deregister();
 
 const near = (a, b) => assert.ok(a.distanceTo(b) < 0.00001, `${a.toArray()} ≈ ${b.toArray()}`);
@@ -49,10 +50,6 @@ test("water welds duplicated box vertices and renders only the selected side of 
   assert.deepEqual(patch.remainder, []);
   assert.equal(patch.nonPlanar, false);
   near(patch.normal, new THREE.Vector3(0, 1, 0));
-  const grass = buildWaterPatch(data, upward, { inset: false, hideClosedShell: false });
-  assert.equal(grass.faces.size, 2);
-  assert.equal(grass.remainder.length, 30);
-  assert.ok(Math.max(...grass.uvs) > Math.max(...patch.uvs));
 });
 
 test("water leaves disconnected coplanar faces and warns at a gradual bend", () => {
@@ -83,4 +80,33 @@ test("water rematches a saved plane after recentering and retessellation", () =>
   assert.equal(buildWaterPatch(readWaterTriangles(mesh, 4), match.face).faces.size, 12);
   mesh.position.z = 1;
   assert.equal(findSavedWaterSurface(model, record, 4), null);
+});
+
+test("grass spans shared material meshes with independent density, width and height", () => {
+  const material = new THREE.MeshStandardMaterial();
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  geometry.rotateX(-Math.PI / 2);
+  const meshes = [new THREE.Mesh(geometry, material), new THREE.Mesh(geometry, material)];
+  meshes[1].position.x = 2;
+  const base = createGrassPreview(meshes, { density: 100, width: 100, height: 6 });
+  const tuned = createGrassPreview(meshes, { density: 50, width: 200, height: 12 });
+  assert.deepEqual(tuned.meshes.map(entry => entry.source), meshes);
+  for (let i = 0; i < meshes.length; i++) {
+    const [ground, grass] = tuned.meshes[i].mesh.children;
+    const baseline = base.meshes[i].mesh.children[1];
+    assert.equal(baseline.count, grass.count * 2);
+    assert.notEqual(ground.geometry, meshes[i].geometry);
+    assert.equal(meshes[i].material, material);
+    assert.equal(grass.geometry.attributes.position.getX(0), 2 * baseline.geometry.attributes.position.getX(0));
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3();
+    baseline.getMatrixAt(0, matrix);
+    matrix.decompose(position, rotation, scale);
+    const baselineHeight = scale.z;
+    grass.getMatrixAt(0, matrix);
+    matrix.decompose(position, rotation, scale);
+    assert.ok(Math.abs(scale.z - baselineHeight * 2) < 1e-6);
+  }
+  base.dispose();
+  tuned.dispose();
 });

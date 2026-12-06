@@ -83,13 +83,14 @@ Other renderers, including Cycles, use the authored geometry and material.
 
 ## Experimental GRASS preview
 
-Click an upward-facing planar lawn patch, then select **GRASS → APPLY**.
-The preview draws procedural colour variation and short, irregular 3D blades
-on the connected patch while preserving separate faces. One grass patch is
-active at a time. WATER can coexist on a separate mesh. **REMOVE GRASS** and
-**UNDO** restore the previous appearance. GRASS appears in raster ORIGINAL
-with SECTION off. It is session-only and uses the original material for path
-tracing, GLB and `.dvrender` export. The first version uses stationary blades.
+Click a lawn surface, select **GRASS**, set **DENSITY** (0–200%), **WIDTH**
+(25–200%) and **HEIGHT** (1–18 cm nominal), then click **APPLY**. The preview
+applies to every mesh sharing the selected GLB material. Only upward-facing
+triangles grow short 3D blades. A density of zero keeps only the ground colour.
+**REMOVE GRASS** acts on the shared material, and **UNDO** restores the last
+Workbench action. WATER takes precedence on its selected mesh. GRASS appears
+in raster ORIGINAL with SECTION off and lasts for the session. Path tracing,
+GLB and `.dvrender` export use the underlying material. The blades are stationary.
 
 ## Texture mapping and exports
 

@@ -48,8 +48,7 @@ export default defineConfig({
           // Fade each refracted sample in only when the opaque surface lies
           // behind the water. Three nearby samples soften hard, moving depth
           // edges. Share one color capture and one depth capture across taps.
-          .replace(refraction, `const refractionDistortion = ( this.waterBody.dropViewRefractionDistortion ??= uniform( 1 ) );
-            const viewportColor = viewportSharedTexture();
+          .replace(refraction, `const viewportColor = viewportSharedTexture();
             const viewportDepth = viewportDepthTexture();
             const waterDepth = linearDepth();
             const viewRange = cameraFar.sub( cameraNear );
@@ -63,8 +62,7 @@ export default defineConfig({
             const inner = sampleRefracted( screenUV.add( offset.mul( 0.55 ) ) );
             const mid = sampleRefracted( screenUV.add( offset.mul( 0.8 ) ) );
             const outer = sampleRefracted( refractorUV );
-            const softened = inner.add( mid.mul( 2 ) ).add( outer ).mul( 0.25 );
-            const refractionSampler = mix( originalColor, softened, refractionDistortion );`);
+            const refractionSampler = inner.add( mid.mul( 2 ) ).add( outer ).mul( 0.25 );`);
       },
       resolveId(source, importer) {
         if (!importer || !source.startsWith(".")) return null;

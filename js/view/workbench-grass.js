@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { buildWaterPatch, readWaterTriangles } from "../model/water-surface.js";
 
 const tuftsPerSquareMetre = 196;
 const maxTufts = 12000;
@@ -26,21 +25,13 @@ function lawnTone(x, y) {
     0.10 * noise(x * 9, y * 9 + 12);
 }
 
-function grassBase(patch) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(patch.positions, 3));
-  geometry.computeVertexNormals();
-  geometry.computeBoundingBox();
-  const { min, max } = geometry.boundingBox;
-  const width = Math.max(max.x - min.x, .001), height = Math.max(max.y - min.y, .001);
-  const uv = patch.uvs.map((value, i) => i % 2 ? (value - min.y) / height : (value - min.x) / width);
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-
+function grassMap({ min, max }) {
+  const width = Math.max(max.x - min.x, .001), height = Math.max(max.z - min.z, .001);
   const size = 256;
   const bytes = new Uint8Array(size * size * 4);
   const color = new THREE.Color();
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const tone = lawnTone(min.x + width * (x + .5) / size, min.y + height * (y + .5) / size);
+    const tone = lawnTone(min.x + width * (x + .5) / size, min.z + height * (y + .5) / size);
     color.copy(groundDark).lerp(groundLight, tone).convertLinearToSRGB();
     const i = (y * size + x) * 4;
     bytes[i] = Math.round(color.r * 255);
@@ -55,18 +46,16 @@ function grassBase(patch) {
   map.generateMipmaps = true;
   map.anisotropy = 4;
   map.needsUpdate = true;
-  const ground = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map, roughness: 1 }));
-  ground.receiveShadow = true;
-  return ground;
+  return map;
 }
 
-function tuftGeometry() {
+function tuftGeometry(thickness) {
   const positions = [], colors = [], indices = [], normals = [];
   for (let blade = 0; blade < 3; blade++) {
     const angle = blade * 2.4;
     const sin = Math.sin(angle), cos = Math.cos(angle);
     const base = positions.length / 3;
-    const width = .007 + blade * .001;
+    const width = (.007 + blade * .001) * thickness;
     const height = .052 + (blade % 2) * .024;
     for (const [x, y, z, tint] of [
       [-width, .009, 0, .68], [width, .009, 0, .68],
@@ -90,36 +79,51 @@ function tuftGeometry() {
   return geometry;
 }
 
-function grassBlades(positions) {
-  const areas = [];
-  let totalArea = 0;
-  for (let i = 0; i < positions.length; i += 9) {
-    const ax = positions[i], ay = positions[i + 1];
-    totalArea += .5 * Math.abs((positions[i + 3] - ax) * (positions[i + 7] - ay) -
-      (positions[i + 6] - ax) * (positions[i + 4] - ay));
-    areas.push(totalArea);
+function upwardTriangles(geometry) {
+  const attribute = geometry.getAttribute("position");
+  const index = geometry.getIndex();
+  const end = Math.min(index?.count ?? attribute.count, geometry.drawRange.start + geometry.drawRange.count);
+  const faces = [];
+  let area = 0;
+  const points = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const normal = new THREE.Vector3(), edge = new THREE.Vector3();
+  for (let i = geometry.drawRange.start; i + 2 < end; i += 3) {
+    for (let k = 0; k < 3; k++) points[k].fromBufferAttribute(attribute, index?.getX(i + k) ?? i + k);
+    const [a, b, c] = points;
+    normal.subVectors(b, a).cross(edge.subVectors(c, a));
+    const length = normal.length();
+    if (!Number.isFinite(length) || length === 0 || normal.y < length * .6) continue;
+    area += length * .5;
+    faces.push({ corner: i, area });
   }
-  const count = THREE.MathUtils.clamp(Math.round(totalArea * tuftsPerSquareMetre), 1, maxTufts);
-  const blades = new THREE.InstancedMesh(tuftGeometry(), new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 1
-  }), count);
+  return { faces, area };
+}
+
+function grassBlades(lawn, count, tuft, material, height, seed) {
+  const blades = new THREE.InstancedMesh(tuft, material, count);
   const transform = new THREE.Object3D();
+  transform.rotation.order = "YXZ";
+  transform.rotation.x = -Math.PI / 2;
   const color = new THREE.Color();
+  const { geometry, center, faces, area } = lawn;
+  const positions = geometry.getAttribute("position"), index = geometry.getIndex();
+  const points = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let triangle = 0;
   for (let n = 0; n < count; n++) {
-    const targetArea = (n + hash(n, 4)) / count * totalArea;
-    while (triangle < areas.length - 1 && areas[triangle] <= targetArea) triangle++;
-    const i = triangle * 9;
-    const s = Math.sqrt(hash(n, 7)), t = hash(n, 11);
-    const a = 1 - s, b = s * (1 - t), c = s * t;
-    const x = a * positions[i] + b * positions[i + 3] + c * positions[i + 6];
-    const y = a * positions[i + 1] + b * positions[i + 4] + c * positions[i + 7];
-    transform.position.set(x, y, -.002);
-    transform.rotation.z = hash(n, 17) * Math.PI * 2;
-    transform.scale.set(.8 + .5 * hash(n, 23), .8 + .5 * hash(n, 29), .58 + .85 * hash(n, 31));
+    const key = seed + n;
+    const targetArea = (n + hash(key, 4)) / count * area;
+    while (triangle < faces.length - 1 && faces[triangle].area <= targetArea) triangle++;
+    const corner = faces[triangle].corner;
+    for (let i = 0; i < 3; i++) points[i].fromBufferAttribute(positions, index?.getX(corner + i) ?? corner + i);
+    const s = Math.sqrt(hash(key, 7)), t = hash(key, 11);
+    transform.position.copy(points[0]).multiplyScalar(1 - s)
+      .addScaledVector(points[1], s * (1 - t)).addScaledVector(points[2], s * t);
+    transform.position.y -= .002;
+    transform.rotation.y = hash(key, 17) * Math.PI * 2;
+    transform.scale.set(.8 + .5 * hash(key, 23), .8 + .5 * hash(key, 29), height * (.58 + .85 * hash(key, 31)));
     transform.updateMatrix();
     blades.setMatrixAt(n, transform.matrix);
-    const shade = .8 * lawnTone(x, y) + .2 * hash(n, 37);
+    const shade = .8 * lawnTone(transform.position.x + center.x, transform.position.z + center.z) + .2 * hash(key, 37);
     blades.setColorAt(n, color.copy(groundDark).lerp(groundLight, shade).multiplyScalar(1.17));
   }
   blades.receiveShadow = true;
@@ -129,31 +133,75 @@ function grassBlades(positions) {
   return blades;
 }
 
-export function createGrassPreview(source, faceIndex, sceneSize) {
-  const data = readWaterTriangles(source, sceneSize);
-  if ((data.triangles[faceIndex]?.normal.y ?? 0) < .6)
-    throw new Error("SELECT AN UPWARD-FACING SURFACE FOR GRASS");
-  const patch = buildWaterPatch(data, faceIndex, { inset: false, hideClosedShell: false });
-  const ground = grassBase(patch);
-  ground.castShadow = source.castShadow;
-  const blades = grassBlades(patch.positions);
-  const mesh = new THREE.Group();
-  mesh.position.copy(patch.center);
-  mesh.quaternion.copy(patch.quaternion);
-  mesh.add(ground, blades);
-  const remainder = patch.remainder.length ? source.geometry.clone() : null;
-  remainder?.clearGroups();
-  remainder?.setIndex(patch.remainder);
+export function createGrassPreview(objects, settings) {
+  const lawns = [];
+  const bounds = new THREE.Box3();
+  for (const source of objects) {
+    if (source.isInstancedMesh || source.isSkinnedMesh || !source.geometry?.getAttribute("position")) continue;
+    source.updateWorldMatrix(true, false);
+    const geometry = source.geometry.clone().applyMatrix4(source.matrixWorld);
+    geometry.computeBoundingBox();
+    if (source.matrixWorld.determinant() < 0) {
+      // Geometry was baked to world space, so compensate for mirrored winding.
+      const count = geometry.getAttribute("position").count;
+      if (!geometry.index) geometry.setIndex(Array.from({ length: count }, (_, i) => i));
+      for (let i = 0; i + 2 < geometry.index.count; i += 3) {
+        const second = geometry.index.getX(i + 1);
+        geometry.index.setX(i + 1, geometry.index.getX(i + 2));
+        geometry.index.setX(i + 2, second);
+      }
+    }
+    if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+    bounds.union(geometry.boundingBox);
+    const center = geometry.boundingBox.getCenter(new THREE.Vector3());
+    geometry.translate(-center.x, -center.y, -center.z);
+    lawns.push({ source, geometry, center, ...upwardTriangles(geometry) });
+  }
+  if (!lawns.length) throw new Error("NO SUPPORTED SURFACES FOR THIS GRASS MATERIAL");
+  const totalArea = lawns.reduce((sum, lawn) => sum + lawn.area, 0);
+  // Reserve room above 100% so density remains adjustable on a large lawn.
+  const defaultCount = Math.min(totalArea * tuftsPerSquareMetre, maxTufts / 2);
+  const totalCount = Math.round(defaultCount * settings.density / 100);
+  const tuft = tuftGeometry(settings.width / 100);
+  const bladeMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const groundMaterial = new THREE.MeshStandardMaterial({ map: grassMap(bounds), roughness: 1, side: THREE.DoubleSide });
+  const span = bounds.getSize(new THREE.Vector3());
+  const meshes = [], instances = [];
+  let allocated = 0, area = 0;
+  for (const [i, lawn] of lawns.entries()) {
+    const { source, geometry, center } = lawn;
+    const positions = geometry.getAttribute("position");
+    const uv = new Float32Array(positions.count * 2);
+    for (let j = 0; j < positions.count; j++) {
+      uv[j * 2] = (positions.getX(j) + center.x - bounds.min.x) / Math.max(span.x, .001);
+      uv[j * 2 + 1] = (positions.getZ(j) + center.z - bounds.min.z) / Math.max(span.z, .001);
+    }
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    const ground = new THREE.Mesh(geometry, groundMaterial);
+    ground.castShadow = source.castShadow;
+    ground.receiveShadow = true;
+    const mesh = new THREE.Group();
+    mesh.position.copy(center);
+    mesh.add(ground);
+    area += lawn.area;
+    const next = totalArea > 0 ? Math.round(totalCount * area / totalArea) : 0;
+    if (next > allocated) {
+      const blades = grassBlades(lawn, next - allocated, tuft, bladeMaterial, settings.height / 6, i * maxTufts);
+      instances.push(blades);
+      mesh.add(blades);
+    }
+    allocated = next;
+    meshes.push({ source, mesh });
+  }
   return {
-    source, sourceGeometry: source.geometry, faces: patch.faces, mesh, remainder,
+    meshes, settings,
     dispose() {
-      this.remainder?.dispose();
-      ground.material.map.dispose();
-      ground.material.dispose();
-      ground.geometry.dispose();
-      blades.dispose();
-      blades.material.dispose();
-      blades.geometry.dispose();
+      for (const { geometry } of lawns) geometry.dispose();
+      for (const blades of instances) blades.dispose();
+      tuft.dispose();
+      bladeMaterial.dispose();
+      groundMaterial.map.dispose();
+      groundMaterial.dispose();
     }
   };
 }

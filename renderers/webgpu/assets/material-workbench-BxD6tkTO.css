@@ -323,7 +323,12 @@
   border-radius: 14px;
 }
 
-#materialWorkbench .workbench-texture-settings > label {
+#materialWorkbench #workbenchGrassControls:not([hidden]) {
+  display: contents;
+}
+
+#materialWorkbench .workbench-texture-settings > label:not([hidden]),
+#materialWorkbench #workbenchGrassControls > label {
   display: grid;
   grid-template-columns: 100px minmax(0, 1fr) 54px;
   align-items: center;

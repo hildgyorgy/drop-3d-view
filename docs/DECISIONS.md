@@ -46,7 +46,7 @@ WATER uses the connected planar patch under the clicked face with Three.js r187 
 
 ## Give presentation grass colour variation and geometry
 
-GRASS uses a procedural ground map to remove repeated tiles and instanced short blades to add depth. The prototype targets one selected planar lawn for predictable placement and a bounded draw cost. It stays session-only while the appearance is being evaluated. Broader terrain coverage and wind need separate tests on representative scenes.
+GRASS uses a procedural ground map to remove repeated tiles and instanced short blades to add depth. The preset follows existing Workbench material scope, with a shared blade budget and adjustable density, width and height. It stays session-only while the appearance is being evaluated. Wind needs separate tests on representative scenes.
 
 ## Deliberate UI ownership
 
