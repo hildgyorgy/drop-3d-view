@@ -39,9 +39,9 @@ Drop JPEG/PNG maps individually or together. Editable categories support color, 
 
 Demos can be edited but not saved as GLB. Explicit exporter editing policy can make a model view-only. Workbench and measurement editing are unavailable in embedded viewers. See the [Workbench specification](webgpu-lab/MATERIAL-WORKBENCH.md).
 
-**WATER** is an experimental live preview. Click a planar face, then apply WATER to preview ripples, reflections and refraction in ORIGINAL. Horizontal, vertical and slanted faces are supported. **REMOVE WATER** restores the original appearance. Saved copies retain the preview selection, while path tracing and Cycles use the underlying material.
+**WATER** is an experimental live preview. Click a horizontal, vertical or slanted planar face and apply WATER to preview ripples, reflections and refraction in ORIGINAL. One connected surface is active at a time. **REMOVE WATER** restores the original appearance. Saved copies retain the preview selection, while path tracing and Cycles use the underlying material.
 
-**GRASS** is an experimental preview for a shared GLB material. Select a lawn, set blade density, width and height, then apply GRASS. Every surface using that material gets the lawn colour, with 3D blades on upward-facing triangles. **REMOVE GRASS** restores the material's original appearance.
+**GRASS** is an experimental preview for a shared GLB material. Select a lawn, set density (0×–10×, default 1×), width and height, then apply GRASS. Every surface using that material gets the lawn colour, with 3D blades on upward-facing triangles. The preview lasts for the session. **REMOVE GRASS** restores the material's original appearance.
 
 ## Render scenes and the native companion
 

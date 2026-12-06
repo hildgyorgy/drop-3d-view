@@ -42,11 +42,13 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 ## Keep animated pool water a surface preview
 
-WATER uses the connected planar patch under the clicked face with Three.js r187 Water2 on WebGL and Water2Mesh on WebGPU. Matching world positions across UV seams preserves the selected patch in grouped exports. The raster pass also hides any remaining faces of a closed water shell while preserving disconnected parts and the original source geometry. Saved GLBs can restore the preview using model-space plane metadata in place of unstable triangle indices. A Cycles water material requires separate visual verification.
+WATER uses the connected planar patch under the clicked face with Three.js r187 Water2 on WebGL and Water2Mesh on WebGPU. Matching world positions across UV seams preserves the selected patch in grouped exports. Earlier whole-shell rendering let bottom and side faces compete with pool walls and floors during orbit. The raster pass hides the rest of the closed water shell and preserves disconnected parts and source geometry. Saved GLBs restore the preview using model-space plane metadata. Keep one active surface per model, as agreed on 2026-12-06. Applying WATER to another patch moves the preview there.
+
+Lengthening the ripple tile from two to eight metres reduced obvious repeats, but regular bright bands remained visible across a single pool. Vary crest direction and strength within the tile during texture generation to soften those bands on both renderers. The user accepted the result on 2026-12-06. See [rendering](RENDERING.md#experimental-water-preview) for the current implementation.
 
 ## Give presentation grass colour variation and geometry
 
-GRASS uses a procedural ground map to remove repeated tiles and instanced short blades to add depth. The preset follows existing Workbench material scope, with a shared blade budget and adjustable density, width and height. It stays session-only while the appearance is being evaluated. Wind needs separate tests on representative scenes.
+GRASS uses procedural ground colour to avoid repeated tiles and instanced short blades to add depth. The user accepted the shared-material preview with independent density, width and height controls on 2026-12-06. Density uses a multiplier from 0× to 10×, with 1× preserving the original tuft count. The per-material baseline cap preserves useful headroom on large lawns. The preview is session-only. Wind needs separate tests on representative scenes.
 
 ## Deliberate UI ownership
 
