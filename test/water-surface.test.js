@@ -110,3 +110,18 @@ test("grass spans shared material meshes with independent density, width and hei
   base.dispose();
   tuned.dispose();
 });
+
+test("400% grass density doubles the previous maximum on a large lawn", () => {
+  const geometry = new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2);
+  const lawn = new THREE.Mesh(geometry);
+  const count = density => {
+    const preview = createGrassPreview([lawn], { density, width: 100, height: 6 });
+    const result = preview.meshes[0].mesh.children[1].count;
+    preview.dispose();
+    return result;
+  };
+  assert.equal(count(200), 12000);
+  assert.equal(count(400), 24000);
+  geometry.dispose();
+  lawn.material.dispose();
+});

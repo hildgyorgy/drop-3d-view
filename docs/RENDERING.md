@@ -52,8 +52,8 @@ geometry outside the selected patch is retained.
 GRASS uses the Workbench's shared-material selection and raster-only replacement.
 World-space procedural colour covers all matching meshes without repeating a
 source tile. Upward-facing triangles get deterministic area-weighted instances
-of short grass tufts. The density range is 0–200%, with up to 12,000 instances
-per material at 200%. Blade width and nominal height are independent controls.
+of short grass tufts. The density range is 0–400%, with up to 24,000 instances
+per material at 400%. Blade width and nominal height are independent controls.
 Grass receives scene shadows. The preview skips SECTION, hidden groups and
 path tracing. It adds no asset downloads.
 

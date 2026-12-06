@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
 const tuftsPerSquareMetre = 196;
-const maxTufts = 12000;
+const defaultTuftBudget = 6000;
+export const MAX_GRASS_DENSITY = 400;
 const groundDark = new THREE.Color(0x46512f);
 const groundLight = new THREE.Color(0x6a7443);
 
@@ -160,8 +161,9 @@ export function createGrassPreview(objects, settings) {
   if (!lawns.length) throw new Error("NO SUPPORTED SURFACES FOR THIS GRASS MATERIAL");
   const totalArea = lawns.reduce((sum, lawn) => sum + lawn.area, 0);
   // Reserve room above 100% so density remains adjustable on a large lawn.
-  const defaultCount = Math.min(totalArea * tuftsPerSquareMetre, maxTufts / 2);
-  const totalCount = Math.round(defaultCount * settings.density / 100);
+  const defaultCount = Math.min(totalArea * tuftsPerSquareMetre, defaultTuftBudget);
+  const density = THREE.MathUtils.clamp(settings.density, 0, MAX_GRASS_DENSITY);
+  const totalCount = Math.round(defaultCount * density / 100);
   const tuft = tuftGeometry(settings.width / 100);
   const bladeMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   const groundMaterial = new THREE.MeshStandardMaterial({ map: grassMap(bounds), roughness: 1, side: THREE.DoubleSide });
@@ -186,7 +188,7 @@ export function createGrassPreview(objects, settings) {
     area += lawn.area;
     const next = totalArea > 0 ? Math.round(totalCount * area / totalArea) : 0;
     if (next > allocated) {
-      const blades = grassBlades(lawn, next - allocated, tuft, bladeMaterial, settings.height / 6, i * maxTufts);
+      const blades = grassBlades(lawn, next - allocated, tuft, bladeMaterial, settings.height / 6, i * 12000);
       instances.push(blades);
       mesh.add(blades);
     }

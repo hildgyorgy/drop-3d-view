@@ -95,7 +95,8 @@ for (const backend of ["webgl", "webgpu"]) {
       }, png.toString("base64"));
     };
     await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
-    await page.locator("#workbenchGrassDensity").fill("150");
+    await page.locator("#workbenchGrassDensity").fill("400");
+    await expect(page.locator("#workbenchGrassDensity")).toHaveAttribute("aria-valuetext", "400%");
     await page.locator("#workbenchApply").click();
     await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
     await greenMinusBlue(testInfo.outputPath("grass.png"));

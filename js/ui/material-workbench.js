@@ -26,7 +26,7 @@ import { readSourceMaterialMaps, sourceMapSettings } from "./workbench-source-ma
 import { createWorkbenchSpherePreview } from "./workbench-sphere-preview.js";
 import { getMaterialWorkbenchAccess } from "../model/material-workbench-policy.js";
 import { createWaterPreview, mountSurfacePreview, renderWaterPreview } from "../view/workbench-water.js";
-import { createGrassPreview } from "../view/workbench-grass.js";
+import { createGrassPreview, MAX_GRASS_DENSITY } from "../view/workbench-grass.js";
 import { findSavedWaterSurface, waterSurfaceRecord } from "../model/water-surface.js";
 import { setStatus } from "./status.js";
 import { CLEAR_GLASS, glassProfileExtras } from "../model/clear-glass-profile.js";
@@ -112,7 +112,7 @@ panel.innerHTML = `<div class="workbench-header">
     <section class="workbench-texture-settings" aria-labelledby="workbenchTextureTitle">
     <h3 id="workbenchTextureTitle" class="workbench-field-label">TEXTURE SETTINGS</h3>
     <div id="workbenchGrassControls" hidden>
-      <label>DENSITY <input id="workbenchGrassDensity" type="range" min="0" max="200" step="5" value="100"><output>100%</output></label>
+      <label>DENSITY <input id="workbenchGrassDensity" type="range" min="0" max="${MAX_GRASS_DENSITY}" step="5" value="100"><output>100%</output></label>
       <label>WIDTH <input id="workbenchGrassWidth" type="range" min="25" max="200" step="5" value="100"><output>100%</output></label>
       <label>HEIGHT <input id="workbenchGrassHeight" type="range" min="1" max="18" step="1" value="6"><output>6 cm</output></label>
     </div>
