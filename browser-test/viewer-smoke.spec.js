@@ -86,6 +86,24 @@ for (const backend of ["webgl", "webgpu"]) {
     await page.locator("#workbenchUndo").click();
     await expect.poll(async () => difference(await frame(), original)).toBeLessThan(2);
     await expect(page.locator("#workbenchType")).toHaveValue("surface");
+
+    await page.locator("#workbenchType").selectOption("water");
+    await page.locator("#workbenchApply").click();
+    await page.mouse.move(640, 380);
+    await page.mouse.down();
+    const orbitFrames = [];
+    // Sample actual raster output during a drag, including at a lower angle.
+    for (let step = 1; step <= 3; step++) {
+      await page.mouse.move(640 + step * 24, 380 - step * 12, { steps: 4 });
+      orbitFrames.push(await frame(testInfo.outputPath(`water-orbit-${step}.png`)));
+    }
+    await page.mouse.up();
+    for (const pixels of orbitFrames) {
+      const shades = pixels.filter((_, i) => i % 4 === 0);
+      expect(Math.max(...shades) - Math.min(...shades)).toBeGreaterThan(10);
+    }
+    expect(difference(orbitFrames[0], orbitFrames[2])).toBeGreaterThan(1);
+    await expect(page.locator("#workbenchStatus")).toHaveText("WATER · RASTER PREVIEW ONLY");
     expect(errors).toEqual([]);
   });
 }

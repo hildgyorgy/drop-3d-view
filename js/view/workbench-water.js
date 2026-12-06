@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { createWaterMesh } from "./workbench-water-renderer.js";
 
 const flatSurfaceError = "SELECT A SINGLE HORIZONTAL SURFACE FOR WATER";
+const rippleTileMetres = 2;
+const rippleSlopeStrength = 0.55;
 
 function makeSurface(object, faceIndex) {
   const geometry = object.geometry;
@@ -116,8 +118,8 @@ function rippleNormals(waves) {
         v += slope * ky;
       }
       const i = (y * size + x) * 4;
-      bytes[i] = Math.round(127.5 + 127.5 * u);
-      bytes[i + 1] = Math.round(127.5 + 127.5 * v);
+      bytes[i] = Math.round(127.5 + 127.5 * u * rippleSlopeStrength);
+      bytes[i + 1] = Math.round(127.5 + 127.5 * v * rippleSlopeStrength);
       bytes[i + 2] = bytes[i + 3] = 255;
     }
   }
@@ -125,6 +127,8 @@ function rippleNormals(waves) {
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
+  // Filter elongated samples when the pool is viewed at a grazing angle.
+  texture.anisotropy = 4;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
@@ -138,12 +142,18 @@ export function createWaterPreview(source, faceIndex) {
     const water = createWaterMesh(surface, {
       normalMap0, normalMap1,
       flowDirection: new THREE.Vector2(.8, .6),
-      flowSpeed: .085,
+      scale: 1 / rippleTileMetres,
+      flowSpeed: .085 / rippleTileMetres,
       reflectivity: .025,
       color: 0xf1fffd
     });
     water.mesh.position.copy(center);
     water.mesh.rotation.x = -Math.PI / 2;
+    // Keep coincident triangles in an export from competing with the water
+    // for the same depth. The actual waterline and optical planes stay put.
+    water.mesh.material.polygonOffset = true;
+    water.mesh.material.polygonOffsetFactor = -1;
+    water.mesh.material.polygonOffsetUnits = -4;
     return {
       source,
       sourceGeometry: source.geometry,
