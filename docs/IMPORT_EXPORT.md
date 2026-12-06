@@ -12,6 +12,8 @@ If an exported initial view is valid, the viewer uses its camera/projection/dire
 
 FILE → SAVE GLB is available for applied Workbench edits on user-opened, editable models. `patchGlbMaterials` patches original records and binary resources, not a Three.js scene re-export. Source files are never overwritten. Original UV0/geometry and unrelated metadata/extensions survive; new meter UVs use UV1. Proven orphaned texture/image/sampler data is pruned conservatively; unknown extensions inhibit unsafe pruning. See [Workbench](../webgpu-lab/MATERIAL-WORKBENCH.md).
 
+An applied WATER preview stores an optional `asset.extras.dropView.waterSurface` record in the saved GLB (including the GLB inside `.dvrender`). It records the mesh name and model-space normal, point and bounds. The viewer rematches the plane on load. The stored GLB retains the underlying material and geometry for other consumers.
+
 ## Archicad exporter boundary
 
 Exporter repository: [archicad-glb-exporter](https://github.com/hildgyorgy/archicad-glb-exporter). Its local README, read 2026-12-04, reports **1.2.1**, Archicad **28/29/30**, Apple Silicon/macOS 26+ and Windows 11 x64. These are exporter-project claims, not build/platform checks performed in this repository. Future exporter-version support must be checked there.

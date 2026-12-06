@@ -280,11 +280,21 @@ function ensureRepeatSampler(json, transform) {
   return json.samplers.push(sampler) - 1;
 }
 
-export function patchGlbMaterials(source, edits) {
+export function patchGlbMaterials(source, edits, { waterSurface } = {}) {
   const { json, binary } = readGlb(source);
-  json.bufferViews ??= [];
-  json.images ??= [];
-  json.textures ??= [];
+  if (waterSurface !== undefined) {
+    if (waterSurface === null) {
+      if (json.asset.extras?.dropView) delete json.asset.extras.dropView.waterSurface;
+    } else {
+      const dropView = ((json.asset.extras ??= {}).dropView ??= {});
+      dropView.waterSurface = waterSurface;
+    }
+  }
+  if (edits.length) {
+    json.bufferViews ??= [];
+    json.images ??= [];
+    json.textures ??= [];
+  }
   // The source BIN chunk is read-only and is copied once into the final GLB.
   // Keeping its view avoids a second full-size buffer during large-file saves.
   const binaryParts = [binary];
@@ -381,7 +391,7 @@ export function patchGlbMaterials(source, edits) {
     if (materials.some(index => meterMaterials.has(index)) && primitive.attributes?.TEXCOORD_1 === undefined)
       throw new Error("A material using meter UVs has a mesh part without TEXCOORD_1.");
   }
-  const outputParts = pruneGlbResources(json, binaryParts);
+  const outputParts = edits.length ? pruneGlbResources(json, binaryParts) : binaryParts;
   const binaryLength = outputParts.reduce((length, part) => length + part.length, 0);
   json.buffers[0].byteLength = binaryLength;
   const jsonBytes = encoder.encode(JSON.stringify(json));

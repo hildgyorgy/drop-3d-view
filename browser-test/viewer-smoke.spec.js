@@ -5,12 +5,18 @@ import { readGlb } from "../js/model/glb-material-patch.js";
 
 const modelPath = fileURLToPath(new URL("../demo/demo_house_2.glb", import.meta.url));
 
-function poolFixture() {
-  const plane = [-3, 0, -2, -3, 0, 2, 3, 0, 2, -3, 0, -2, 3, 0, 2, 3, 0, -2];
-  // The selected water plane shares its GLB primitive with a wall and a
-  // disconnected, coplanar surface, as can happen with grouped exports.
-  const positions = [...plane, -3, 0, -2, -3, 1, -2, -3, 0, 2,
-    3.2, 0, -2, 3.2, 0, 2, 3.8, 0, 2];
+function poolFixture({ vertical = false } = {}) {
+  const top = [[-3, 0, -2], [-3, 0, 2], [3, 0, 2], [3, 0, -2]];
+  const bottom = top.map(([x, , z]) => [x, -0.6, z]);
+  const plane = [top[0], top[1], top[2], top[0], top[2], top[3]];
+  const sides = top.flatMap((a, i) => {
+    const j = (i + 1) % 4;
+    return [top[j], a, bottom[i], top[j], bottom[i], bottom[j]];
+  });
+  // The closed water body shares its primitive with a disconnected face.
+  // Its bottom coincides with the separate pool floor in world space.
+  const positions = [...plane, ...sides, bottom[0], bottom[2], bottom[1], bottom[0], bottom[3], bottom[2],
+    [3.2, 0, -2], [3.2, 0, 2], [3.8, 0, 2]].flat();
   const binary = Buffer.alloc(positions.length * 4);
   positions.forEach((value, i) => binary.writeFloatLE(value, i * 4));
   const document = {
@@ -19,16 +25,20 @@ function poolFixture() {
       { mesh: 2, translation: [1, 0.01, 0], scale: [0.25, 1, 1] }],
     meshes: [0, 1, 2].map(material => ({ primitives: [{ attributes: { POSITION: material === 0 ? 1 : 0 }, material }] })),
     materials: [
-      { name: "Pool surface", pbrMetallicRoughness: { baseColorFactor: [0.03, 0.2, 0.42, 1], metallicFactor: 0 } },
+      { name: "WATER · Pool surface", pbrMetallicRoughness: { baseColorFactor: [0.03, 0.2, 0.42, 1], metallicFactor: 0 } },
       { pbrMetallicRoughness: { baseColorFactor: [0.65, 0.48, 0.27, 1], metallicFactor: 0 } },
       { pbrMetallicRoughness: { baseColorFactor: [0.05, 0.02, 0.01, 1], metallicFactor: 0 } }
     ],
     buffers: [{ byteLength: binary.length }], bufferViews: [{ buffer: 0, byteLength: binary.length }],
     accessors: [
       { bufferView: 0, componentType: 5126, count: 6, type: "VEC3", min: [-3, 0, -2], max: [3, 0, 2] },
-      { bufferView: 0, componentType: 5126, count: positions.length / 3, type: "VEC3", min: [-3, 0, -2], max: [3.8, 1, 2] }
+      { bufferView: 0, componentType: 5126, count: positions.length / 3, type: "VEC3", min: [-3, -0.6, -2], max: [3.8, 0, 2] }
     ]
   };
+  if (vertical) {
+    document.nodes.push({ children: [0, 1, 2], rotation: [0, 0, -Math.SQRT1_2, Math.SQRT1_2] });
+    document.scenes[0].nodes = [3];
+  }
   const json = Buffer.from(JSON.stringify(document));
   const jsonLength = (json.length + 3) & ~3;
   const glb = Buffer.alloc(28 + jsonLength + binary.length, 32);
@@ -42,6 +52,60 @@ function poolFixture() {
   glb.writeUInt32LE(0x004e4942, 24 + jsonLength);
   binary.copy(glb, 28 + jsonLength);
   return { name: "pool.glb", mimeType: "model/gltf-binary", buffer: glb };
+}
+
+for (const backend of ["webgl", "webgpu"]) {
+  test(`Workbench saves, restores and removes a vertical water face in ${backend}`, async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
+    if (backend === "webgpu") {
+      const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
+      if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(adapter).toBe(true);
+      else test.skip(!adapter, "WebGPU adapter unavailable");
+    }
+    await page.setInputFiles("#fileInput", poolFixture({ vertical: true }));
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#aboutButton").click();
+    await page.locator("#materialWorkbenchEntry").click();
+    const pick = () => page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
+    await pick();
+    await expect(page.locator("#workbenchMaterial")).toContainText("Pool surface");
+    await expect(page.getByRole("button", { name: "USE UPWARD WATER FACE" })).toBeVisible();
+    const frame = options => page.screenshot({ clip: { x: 580, y: 360, width: 120, height: 80 }, ...options });
+    const source = await frame();
+    await page.locator("#workbenchType").selectOption("water");
+    await page.locator("#workbenchApply").click();
+    await expect(page.getByRole("button", { name: "REMOVE WATER" })).toBeVisible();
+    await expect.poll(async () => Buffer.compare(await frame(), source)).not.toBe(0);
+    await frame({ path: testInfo.outputPath("vertical-water.png") });
+
+    async function save() {
+      await page.locator("#openAgain").click();
+      const download = page.waitForEvent("download");
+      await page.locator("#exportGlb").click();
+      const buffer = await readFile(await (await download).path());
+      await page.locator("#filePanel [data-close]").click();
+      const { json } = readGlb(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength));
+      return { buffer, water: json.asset.extras?.dropView?.waterSurface };
+    }
+    const { buffer, water } = await save();
+    expect(water.version).toBe(1);
+    expect(water.normal[0]).toBeCloseTo(1);
+    expect(water).not.toHaveProperty("faceIndex");
+
+    await page.setInputFiles("#fileInput", { name: "vertical-water.glb", mimeType: "model/gltf-binary", buffer });
+    await expect(page.locator("#workbenchMaterial")).toHaveText("—");
+    await pick();
+    await expect(page.locator("#workbenchType")).toHaveValue("water");
+    await page.getByRole("button", { name: "REMOVE WATER" }).click();
+    await expect(page.locator("#workbenchType")).toHaveValue("surface");
+    expect((await save()).water).toBeUndefined();
+    expect(errors).toEqual([]);
+  });
 }
 
 for (const backend of ["webgl", "webgpu"]) {
@@ -89,6 +153,7 @@ for (const backend of ["webgl", "webgpu"]) {
 
     await page.locator("#workbenchType").selectOption("water");
     await page.locator("#workbenchApply").click();
+    await page.locator("#workbenchClose").click();
     await page.mouse.move(640, 380);
     await page.mouse.down();
     const orbitFrames = [];
@@ -98,12 +163,24 @@ for (const backend of ["webgl", "webgpu"]) {
       orbitFrames.push(await frame(testInfo.outputPath(`water-orbit-${step}.png`)));
     }
     await page.mouse.up();
+    await page.locator("#aboutButton").click();
+    await page.locator("#materialWorkbenchEntry").click();
     for (const pixels of orbitFrames) {
       const shades = pixels.filter((_, i) => i % 4 === 0);
       expect(Math.max(...shades) - Math.min(...shades)).toBeGreaterThan(10);
     }
     expect(difference(orbitFrames[0], orbitFrames[2])).toBeGreaterThan(1);
     await expect(page.locator("#workbenchStatus")).toHaveText("WATER · RASTER PREVIEW ONLY");
+    if (backend === "webgpu") {
+      const debug = page.locator("#workbenchWaterDiagnostic");
+      await expect(debug).toBeVisible();
+      for (const mode of ["surface-only", "undistorted", "normal"]) {
+        await debug.selectOption(mode);
+        const pixels = await frame(testInfo.outputPath(`water-debug-${mode}.png`));
+        const shades = pixels.filter((_, i) => i % 4 === 0);
+        expect(Math.max(...shades) - Math.min(...shades)).toBeGreaterThan(10);
+      }
+    }
     expect(errors).toEqual([]);
   });
 }

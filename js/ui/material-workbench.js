@@ -26,6 +26,8 @@ import { readSourceMaterialMaps, sourceMapSettings } from "./workbench-source-ma
 import { createWorkbenchSpherePreview } from "./workbench-sphere-preview.js";
 import { getMaterialWorkbenchAccess } from "../model/material-workbench-policy.js";
 import { createWaterPreview, renderWaterPreview } from "../view/workbench-water.js";
+import { findSavedWaterSurface, waterSurfaceRecord } from "../model/water-surface.js";
+import { setStatus } from "./status.js";
 import { CLEAR_GLASS, glassProfileExtras } from "../model/clear-glass-profile.js";
 import { MAP_TYPES, classifyMap, normalMapAlternatives, preparedMapImages } from "./workbench-map-types.js";
 
@@ -75,6 +77,7 @@ panel.innerHTML = `<div class="workbench-header">
       <div class="workbench-field-label">SELECTED MATERIAL</div>
       <div id="workbenchMaterial" class="workbench-selected">—</div>
     </div>
+    <button id="workbenchSuggestWater" type="button" hidden>USE UPWARD WATER FACE</button>
     <div id="workbenchStatus" role="status"></div>
     <div class="workbench-preview-stage">
       <div id="workbenchSpherePreview" class="workbench-sphere-preview" role="group" aria-label="Material preview">
@@ -102,6 +105,13 @@ panel.innerHTML = `<div class="workbench-header">
       </select></label>
       <label class="workbench-color-label"><span>COLOR</span><input id="workbenchColor" type="color" value="#ffffff" aria-label="Material color"></label>
     </div>
+    ${renderer.isWebGPURenderer ? `<label id="workbenchWaterDiagnosticRow" class="workbench-type-label" hidden>
+      <span>WATER DEBUG</span><select id="workbenchWaterDiagnostic">
+        <option value="normal">NORMAL</option>
+        <option value="surface-only">HIDE OTHER FACES</option>
+        <option value="undistorted">UNDISTORTED VIEW THROUGH WATER</option>
+      </select>
+    </label>` : ""}
     <section class="workbench-texture-settings" aria-labelledby="workbenchTextureTitle">
     <h3 id="workbenchTextureTitle" class="workbench-field-label">TEXTURE SETTINGS</h3>
     <label>ROUGHNESS <input id="workbenchRoughness" type="range" min="0.02" max="1" step="0.01" value="0.75"><output id="workbenchRoughnessValue">0.75</output></label>
@@ -118,6 +128,7 @@ panel.innerHTML = `<div class="workbench-header">
   </div>`;
 document.body.append(panel);
 const $ = id => panel.querySelector(`#${id}`);
+const waterDiagnosticControl = $("workbenchWaterDiagnostic");
 const spherePreview = createWorkbenchSpherePreview($("workbenchSpherePreview"));
 const status = message => {
   $("workbenchStatus").textContent = message;
@@ -180,6 +191,12 @@ entry?.addEventListener("click", toggleWorkbench);
 function updateButtons() {
   const access = currentAccess();
   const water = $("workbenchType").value === "water";
+  const diagnosticRow = $("workbenchWaterDiagnosticRow");
+  if (diagnosticRow) diagnosticRow.hidden = !water || !hasSelectedWater();
+  const waterName = gltf?.parser.json.materials?.[selectedIndex]?.name;
+  $("workbenchSuggestWater").hidden = !/^water/i.test(waterName ?? "") || selectedFace === null;
+  $("workbenchSuggestWater").disabled = busy || !access.canEdit;
+  $("workbenchReset").textContent = hasSelectedWater() ? "REMOVE WATER" : "RESET";
   $("workbenchApply").disabled = selectedIndex === null || busy || (!water && (loadingMaps || mapLoadFailed)) || !access.canEdit;
   $("workbenchUndo").disabled = !lastAction || busy || !access.canEdit;
   $("workbenchReset").disabled =
@@ -196,7 +213,29 @@ function updateButtons() {
 }
 
 export function canSaveWorkbenchGlb() {
-  return Boolean(sourceFile && edits.size && !busy && currentAccess().canSave);
+  return Boolean(sourceFile && (edits.size || waterPreview || originalWaterSurface() !== undefined) && !busy && currentAccess().canSave);
+}
+
+function originalWaterSurface() {
+  return gltf?.parser.json.asset.extras?.dropView?.waterSurface;
+}
+
+function restoreWaterSurface(record) {
+  if (!record) return;
+  try {
+    const match = findSavedWaterSurface(State.model, record, State.maxModelSize);
+    if (!match) throw new Error("saved plane no longer matches the model");
+    if (waterPreview?.source === match.object && waterPreview.faces.has(match.face)) return;
+    const preview = createWaterPreview(match.object, match.face, State.maxModelSize);
+    waterPreview?.dispose();
+    waterPreview = preview;
+    invalidateShadow(sun.shadow);
+  } catch (error) {
+    const message = "SAVED WATER SURFACE NOT FOUND · SELECT THE FACE AGAIN";
+    status(message);
+    setStatus(message);
+    console.warn(message, error);
+  }
 }
 
 export function isWorkbenchBusy() {
@@ -206,7 +245,7 @@ export function isWorkbenchBusy() {
 export function renderWorkbenchWater() {
   return Boolean(waterPreview && State.currentMode === "original" &&
     !State.pathTracerActive && !State.sectionEnabled &&
-    renderWaterPreview(waterPreview, renderer, scene, State.camera));
+    renderWaterPreview(waterPreview, renderer, scene, State.camera, waterDiagnosticControl?.value));
 }
 
 function hasSelectedWater() {
@@ -742,8 +781,8 @@ function editableMaterial(original) {
   return material;
 }
 
-async function apply() {
-  const water = $("workbenchType").value === "water";
+async function apply({ suggestUpward = false } = {}) {
+  const water = suggestUpward || $("workbenchType").value === "water";
   if (busy || (!water && (loadingMaps || mapLoadFailed)) || selectedIndex === null || !gltf || !sourceFile) return;
   if (!currentAccess().canEdit) {
     status("THIS MODEL IS VIEW-ONLY");
@@ -759,16 +798,20 @@ async function apply() {
       return;
     }
     try {
-      if (!hasSelectedWater()) {
-        const next = createWaterPreview(selectedObject, selectedFace);
+      if (suggestUpward || !hasSelectedWater()) {
+        const next = createWaterPreview(selectedObject, selectedFace, State.maxModelSize, { suggestUpward });
         const discardedAction = lastAction;
         lastAction = { waterBefore: waterPreview, waterOnly: true, objects: [] };
         waterPreview = next;
+        selectedFace = next.faceIndex;
         disposeSnapshotResourcesIfUnused(discardedAction);
       }
+      $("workbenchType").value = "water";
+      updateModeControls();
+      showValues();
       if (State.currentMode !== "original") setViewMode("original");
       invalidateShadow(sun.shadow);
-      status("WATER · RASTER PREVIEW ONLY");
+      status(waterPreview.nonPlanar ? "WATER · ONLY THE PLANAR PATCH IS PREVIEWED" : "WATER · RASTER PREVIEW ONLY");
       updateButtons();
     } catch (error) {
       status(`COULD NOT APPLY: ${error.message}`);
@@ -951,10 +994,11 @@ async function imageRecord(file) {
 }
 
 export async function captureWorkbenchHandoff() {
-  if (!edits.size) return null;
+  if (!edits.size && !waterPreview && originalWaterSurface() === undefined) return null;
   return {
     version: 1,
     selectedIndex,
+    waterSurface: waterPreview ? waterSurfaceRecord(waterPreview, State.model) : null,
     edits: await Promise.all(
       [...edits.entries()].map(async ([index, edit]) => ({
         index,
@@ -1011,12 +1055,20 @@ export async function restoreWorkbenchHandoff(handoff) {
   const selected = materialObjects(handoff.selectedIndex)[0];
   if (selected) await select(selected);
   status("");
+  if (handoff.waterSurface === null && waterPreview) {
+    waterPreview.dispose();
+    waterPreview = null;
+    invalidateShadow(sun.shadow);
+  } else restoreWaterSurface(handoff.waterSurface);
+  updateButtons();
 }
 
 async function buildWorkbenchGlbBuffer() {
   const file = sourceFile;
   const sourceGltf = gltf;
   const savedEdits = [...edits.values()];
+  const waterSurface = waterPreview ? waterSurfaceRecord(waterPreview, State.model) :
+    originalWaterSurface() === undefined ? undefined : null;
   const patches = [];
   for (const edit of savedEdits) {
     const sourceSettings = edit.inputs.workbenchSourceMaps
@@ -1058,11 +1110,11 @@ async function buildWorkbenchGlbBuffer() {
   const fileBytes = await file.arrayBuffer();
   if (sourceFile !== file || gltf !== sourceGltf)
     throw new Error("Model changed during export");
-  return patchGlbMaterials(fileBytes, patches);
+  return patchGlbMaterials(fileBytes, patches, { waterSurface });
 }
 
 export async function captureResolvedWorkbenchGlb() {
-  return edits.size ? buildWorkbenchGlbBuffer() : null;
+  return edits.size || waterPreview || originalWaterSurface() !== undefined ? buildWorkbenchGlbBuffer() : null;
 }
 
 export async function saveWorkbenchGlb() {
@@ -1251,6 +1303,7 @@ $("workbenchType").addEventListener("change", event => {
   updateButtons();
 });
 $("workbenchApply").addEventListener("click", apply);
+$("workbenchSuggestWater").addEventListener("click", () => apply({ suggestUpward: true }));
 $("workbenchUndo").addEventListener("click", undo);
 $("workbenchReset").addEventListener("click", resetMaterial);
 $("workbenchClose").addEventListener("click", closeWorkbench);
@@ -1264,6 +1317,7 @@ window.addEventListener("dropview:model-loaded", event => {
   gltf = event.detail.gltf;
   sourceFile = event.detail.file;
   selectedIndex = null;
+  if (waterDiagnosticControl) waterDiagnosticControl.value = "normal";
   selectedObject = null;
   selectedFace = null;
   $("workbenchType").value = "surface";
@@ -1288,7 +1342,11 @@ window.addEventListener("dropview:model-loaded", event => {
   showMaps();
   updateModeControls();
   const access = updateWorkbenchAccess();
-  if (access.canEdit) status("");
+  if (access.canEdit) {
+    status("");
+    restoreWaterSurface(originalWaterSurface());
+    updateButtons();
+  }
 });
 window.addEventListener("dropview:model-cleared", event => {
   ++fileAcceptGeneration;

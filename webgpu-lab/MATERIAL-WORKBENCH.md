@@ -65,15 +65,21 @@ one aligned set. Click
 
 ## Experimental WATER preview
 
-Click a horizontal face at the waterline and select **WATER → APPLY**.
+Click a flat horizontal, slanted or vertical face and select **WATER → APPLY**.
 The preview uses the connected coplanar triangles in the clicked mesh, including
-triangles with coincident edges split by UV seams. Other faces of that mesh keep
-their original appearance. Click a different horizontal face and apply WATER to move the
-effect there. One surface is active at a time. **UNDO** reverses the last
-Workbench action and **RESET** on the active water surface removes its preview.
-WATER appears in raster ORIGINAL with SECTION off. The source material remains
-in GLB and `.dvrender` exports, path tracing and other view modes. Reopening the
-model or recovering the renderer clears the preview.
+triangles with coincident edges split by UV seams. Its boundary is inset by
+up to 1.5 mm. If the selected patch belongs to a closed shell within the same
+mesh, the rest of that shell is hidden in the raster preview. Disconnected
+geometry is preserved. Curved neighboring triangles trigger a warning and the
+preview stays on the planar patch. Tilted surfaces flow downhill.
+Click a different face and apply WATER to move the effect there. **USE UPWARD
+WATER FACE** offers the nearest upward face on materials whose name starts
+with `WATER`. One surface is active at a time. **UNDO** reverses the last
+Workbench action and **REMOVE WATER** restores the original appearance.
+WATER appears in raster ORIGINAL with SECTION off. GLB copies and `.dvrender`
+snapshots retain the selected node name and model-space plane as GLB metadata.
+On reopening, the Workbench rematches the selection and reports missing geometry.
+Other renderers, including Cycles, use the authored geometry and material.
 
 ## Texture mapping and exports
 

@@ -1,109 +1,24 @@
 import * as THREE from "three";
 import { createWaterMesh } from "./workbench-water-renderer.js";
+import { buildWaterPatch, nearestUpwardWaterFace, readWaterTriangles } from "../model/water-surface.js";
 
-const flatSurfaceError = "SELECT A SINGLE HORIZONTAL SURFACE FOR WATER";
 const rippleTileMetres = 2;
 const rippleSlopeStrength = 0.55;
 
-function makeSurface(object, faceIndex) {
-  const geometry = object.geometry;
-  const input = geometry?.getAttribute("position");
-  const index = geometry?.getIndex();
-  const count = index?.count ?? input?.count;
-  if (!input || input.itemSize !== 3 || !count || count % 3 ||
-      object.isSkinnedMesh || object.isInstancedMesh || Array.isArray(object.material) ||
-      geometry.drawRange.start || geometry.drawRange.count < count ||
-      geometry.morphAttributes.position?.length || !Number.isInteger(faceIndex) ||
-      faceIndex < 0 || faceIndex >= count / 3)
-    throw new Error(flatSurfaceError);
-
-  object.updateWorldMatrix(true, false);
-  const world = new Float64Array(input.count * 3);
-  const point = new THREE.Vector3();
-  for (let i = 0; i < input.count; i++) {
-    point.fromBufferAttribute(input, i).applyMatrix4(object.matrixWorld);
-    point.toArray(world, i * 3);
+function makeSurface(object, faceIndex, sceneSize, suggestUpward) {
+  const data = readWaterTriangles(object, sceneSize);
+  if (suggestUpward) {
+    faceIndex = nearestUpwardWaterFace(data, faceIndex);
+    if (faceIndex === null) throw new Error("NO UPWARD-FACING WATER SURFACE FOUND");
   }
-  const vertexAt = corner => index?.getX(corner) ?? corner;
-  const height = world[vertexAt(faceIndex * 3) * 3 + 1];
-  const edges = new Map();
-  const faceEdges = new Map();
-  const points = new Map();
-  function pointKey(vertex) {
-    if (!points.has(vertex)) {
-      // Exporters can duplicate edge vertices at UV and normal seams.
-      const i = vertex * 3;
-      points.set(vertex, [world[i], world[i + 2]].map(n => Math.round(n * 1e5)).join(","));
-    }
-    return points.get(vertex);
-  }
-  for (let face = 0; face < count / 3; face++) {
-    const [a, b, c] = [0, 1, 2].map(corner => vertexAt(face * 3 + corner));
-    if (![a, b, c].every(vertex => Math.abs(world[vertex * 3 + 1] - height) <= 0.002)) continue;
-    const ax = world[a * 3], az = world[a * 3 + 2];
-    const area = (world[b * 3] - ax) * (world[c * 3 + 2] - az) -
-      (world[b * 3 + 2] - az) * (world[c * 3] - ax);
-    if (!Number.isFinite(area) || Math.abs(area) < 1e-10) continue;
-    const keys = [[a, b], [b, c], [c, a]].map(pair => pair.map(pointKey).sort().join("/"));
-    faceEdges.set(face, keys);
-    for (const key of keys) {
-      if (!edges.has(key)) edges.set(key, []);
-      edges.get(key).push(face);
-    }
-  }
-  if (!faceEdges.has(faceIndex)) throw new Error(flatSurfaceError);
-
-  const faces = new Set([faceIndex]);
-  const pending = [faceIndex];
-  const bounds = new THREE.Box3();
-  for (let i = 0; i < pending.length; i++) {
-    const face = pending[i];
-    for (let corner = 0; corner < 3; corner++)
-      bounds.expandByPoint(point.fromArray(world, vertexAt(face * 3 + corner) * 3));
-    for (const key of faceEdges.get(face)) {
-      for (const neighbor of edges.get(key) ?? []) {
-        if (faces.has(neighbor)) continue;
-        faces.add(neighbor);
-        pending.push(neighbor);
-      }
-      edges.delete(key);
-    }
-  }
-  const size = bounds.getSize(new THREE.Vector3());
-  if (!Number.isFinite(size.lengthSq()) || size.x < 0.01 || size.z < 0.01 || size.y > 0.002)
-    throw new Error(flatSurfaceError);
-
-  const center = bounds.getCenter(new THREE.Vector3());
-  const positions = new Float32Array(faces.size * 9);
-  const uvs = new Float32Array(faces.size * 6);
-  const remainderIndices = [];
-  let written = 0;
-  for (let face = 0; face < count / 3; face++) {
-    const vertices = [0, 1, 2].map(corner => vertexAt(face * 3 + corner));
-    if (!faces.has(face)) {
-      remainderIndices.push(...vertices);
-      continue;
-    }
-    const [a, b, c] = vertices.map(vertex => vertex * 3);
-    const area = (world[b] - world[a]) * (world[c + 2] - world[a + 2]) -
-      (world[b + 2] - world[a + 2]) * (world[c] - world[a]);
-    if (area > 0) [vertices[1], vertices[2]] = [vertices[2], vertices[1]];
-    for (const vertex of vertices) {
-      const x = world[vertex * 3] - center.x;
-      const y = center.z - world[vertex * 3 + 2];
-      positions.set([x, y, 0], written * 3);
-      uvs.set([x, y], written * 2);
-      written++;
-    }
-  }
-
+  const patch = buildWaterPatch(data, faceIndex);
   const surface = new THREE.BufferGeometry();
-  surface.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  surface.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-  const remainder = remainderIndices.length ? geometry.clone() : null;
+  surface.setAttribute("position", new THREE.Float32BufferAttribute(patch.positions, 3));
+  surface.setAttribute("uv", new THREE.Float32BufferAttribute(patch.uvs, 2));
+  const remainder = patch.remainder.length ? object.geometry.clone() : null;
   remainder?.clearGroups();
-  remainder?.setIndex(remainderIndices);
-  return { surface, center, remainder, faces };
+  remainder?.setIndex(patch.remainder);
+  return { ...patch, surface, remainder, faceIndex };
 }
 
 function rippleNormals(waves) {
@@ -134,21 +49,23 @@ function rippleNormals(waves) {
   return texture;
 }
 
-export function createWaterPreview(source, faceIndex) {
-  const { surface, center, remainder, faces } = makeSurface(source, faceIndex);
+export function createWaterPreview(source, faceIndex, sceneSize, { suggestUpward = false } = {}) {
+  const { surface, center, remainder, faces, quaternion, flow, normal, seedPoint, bounds, nonPlanar,
+    faceIndex: selectedFace } = makeSurface(source, faceIndex, sceneSize, suggestUpward);
   const normalMap0 = rippleNormals([[2, 1, .06, 0], [1, -3, .035, 1.8], [5, 2, .016, 2.4]]);
   const normalMap1 = rippleNormals([[1, 2, .06, 1], [3, -1, .04, 2.5], [-2, 5, .018, .7]]);
   try {
     const water = createWaterMesh(surface, {
       normalMap0, normalMap1,
-      flowDirection: new THREE.Vector2(.8, .6),
+      flowDirection: flow,
+      planeRotation: quaternion,
       scale: 1 / rippleTileMetres,
       flowSpeed: .085 / rippleTileMetres,
       reflectivity: .025,
       color: 0xf1fffd
     });
     water.mesh.position.copy(center);
-    water.mesh.rotation.x = -Math.PI / 2;
+    water.mesh.quaternion.copy(quaternion);
     // Keep coincident triangles in an export from competing with the water
     // for the same depth. The actual waterline and optical planes stay put.
     water.mesh.material.polygonOffset = true;
@@ -158,8 +75,14 @@ export function createWaterPreview(source, faceIndex) {
       source,
       sourceGeometry: source.geometry,
       faces,
+      faceIndex: selectedFace,
+      normal,
+      seedPoint,
+      bounds,
+      nonPlanar,
       remainder,
       mesh: water.mesh,
+      setRefractionDistortion: water.setRefractionDistortion,
       dispose() {
         water.dispose();
         this.remainder?.dispose();
@@ -177,7 +100,7 @@ export function createWaterPreview(source, faceIndex) {
   }
 }
 
-export function renderWaterPreview(preview, renderer, scene, camera) {
+export function renderWaterPreview(preview, renderer, scene, camera, diagnostic) {
   const { source, mesh } = preview;
   for (let object = source; object !== scene; object = object.parent) {
     if (!object?.visible) return false;
@@ -195,8 +118,9 @@ export function renderWaterPreview(preview, renderer, scene, camera) {
     preview.remainder = updated;
     preview.sourceGeometry = geometry;
   }
-  if (preview.remainder) source.geometry = preview.remainder;
+  if (preview.remainder && diagnostic !== "surface-only") source.geometry = preview.remainder;
   else source.layers.mask = 0;
+  preview.setRefractionDistortion?.(diagnostic !== "undistorted");
   mesh.layers.mask = mask;
   scene.add(mesh);
   try {

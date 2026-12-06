@@ -27,7 +27,7 @@ Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. Web
 
 ## Experimental water preview
 
-Workbench WATER replaces the selected connected horizontal patch of a mesh for
+Workbench WATER replaces the selected connected planar patch of a mesh for
 the raster ORIGINAL draw only. Three.js r187 uses `Water2` (512×512 planar reflection and refraction
 passes) on WebGL and `Water2Mesh` (planar reflection and viewport refraction)
 on WebGPU. Both use local procedural ripple maps with a two-metre repeat,
@@ -41,7 +41,18 @@ moving refraction edges. Foreground samples fall back to the undistorted
 background at the current pixel. As in the r187 pool demo, the water draws
 after other transparent objects so orbiting does not reorder its viewport
 capture relative to them. The adapter also collects the add-on's
-reflector nodes for disposal with the preview.
+reflector nodes for disposal with the preview. Both add-ons mirror along the
+water mesh's transformed local +Z, and the adapters align the Fresnel normal
+with the same plane. For a closed shell, the raster preview hides the rest of
+that shell to avoid competing with surrounding walls. Open or disconnected
+geometry outside the selected patch is retained.
+
+After applying WATER in the WebGPU Workbench, **WATER DEBUG** offers a live
+comparison. **HIDE OTHER FACES** hides the remaining triangles of the selected
+mesh while drawing the water. **UNDISTORTED VIEW THROUGH WATER** keeps the
+background visible at its original screen position while retaining the
+animated reflection. **NORMAL** restores the ordinary preview. The comparison
+resets on model load and is excluded from all exports.
 
 ## WebGPU tuning
 

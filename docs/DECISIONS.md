@@ -42,7 +42,7 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 ## Keep animated pool water a surface preview
 
-WATER uses the connected horizontal patch under the clicked face with Three.js r187 Water2 on WebGL and Water2Mesh on WebGPU. Exported meshes can group walls and unrelated surfaces together, so the raster pass replaces only the selected patch and retains the source geometry and material for sectioning, path tracing and export. Revisit persistence if users need to reopen a scene with the effect. A Cycles water material requires separate visual verification.
+WATER uses the connected planar patch under the clicked face with Three.js r187 Water2 on WebGL and Water2Mesh on WebGPU. Matching world positions across UV seams preserves the selected patch in grouped exports. The raster pass also hides any remaining faces of a closed water shell while preserving disconnected parts and the original source geometry. Saved GLBs can restore the preview using model-space plane metadata in place of unstable triangle indices. A Cycles water material requires separate visual verification.
 
 ## Deliberate UI ownership
 

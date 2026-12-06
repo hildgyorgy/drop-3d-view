@@ -37,16 +37,19 @@ export default defineConfig({
         const declaration = "const reflectionSampler = reflector();";
         const imports = "viewportSafeUV, viewportSharedTexture";
         const refraction = "const refractionSampler = viewportSharedTexture( viewportSafeUV( refractorUV ) );";
-        if ([declaration, imports, refraction].some(part => code.split(part).length !== 2))
+        const fresnel = "dot( toEye, normal )";
+        if ([declaration, imports, refraction, fresnel].some(part => code.split(part).length !== 2))
           this.error("Recheck the Water2Mesh adapter for this Three.js version.");
         return code
-          .replace(imports, "cameraNear, cameraFar, linearDepth, smoothstep, viewportDepthTexture, viewportSharedTexture")
+          .replace(imports, "cameraNear, cameraFar, linearDepth, modelWorldMatrix, smoothstep, viewportDepthTexture, viewportSharedTexture")
+          .replace(fresnel, "dot( toEye, modelWorldMatrix.mul( vec4( normal.x, normal.z.negate(), normal.y, 0 ) ).xyz )")
           .replace(declaration, `${declaration}
             ( this.waterBody.dropViewReflectors ??= new Set() ).add( reflectionSampler );`)
           // Fade each refracted sample in only when the opaque surface lies
           // behind the water. Three nearby samples soften hard, moving depth
           // edges. Share one color capture and one depth capture across taps.
-          .replace(refraction, `const viewportColor = viewportSharedTexture();
+          .replace(refraction, `const refractionDistortion = ( this.waterBody.dropViewRefractionDistortion ??= uniform( 1 ) );
+            const viewportColor = viewportSharedTexture();
             const viewportDepth = viewportDepthTexture();
             const waterDepth = linearDepth();
             const viewRange = cameraFar.sub( cameraNear );
@@ -60,7 +63,8 @@ export default defineConfig({
             const inner = sampleRefracted( screenUV.add( offset.mul( 0.55 ) ) );
             const mid = sampleRefracted( screenUV.add( offset.mul( 0.8 ) ) );
             const outer = sampleRefracted( refractorUV );
-            const refractionSampler = inner.add( mid.mul( 2 ) ).add( outer ).mul( 0.25 );`);
+            const softened = inner.add( mid.mul( 2 ) ).add( outer ).mul( 0.25 );
+            const refractionSampler = mix( originalColor, softened, refractionDistortion );`);
       },
       resolveId(source, importer) {
         if (!importer || !source.startsWith(".")) return null;
