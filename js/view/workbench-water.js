@@ -89,7 +89,7 @@ export function createWaterPreview(source, faceIndex, sceneSize, { suggestUpward
       flowDirection: flow,
       planeRotation: quaternion,
       scale: 1 / rippleTileMetres,
-      flowSpeed: .085 / rippleTileMetres,
+      flowSpeed: .17 / rippleTileMetres,
       reflectivity: .025,
       color: 0xf1fffd
     });
