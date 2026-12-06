@@ -35,10 +35,32 @@ export default defineConfig({
         if (!id.split("?")[0].endsWith("/three/examples/jsm/objects/Water2Mesh.js")) return null;
         // The addon owns a reflector per compiled graph but exposes no disposal API.
         const declaration = "const reflectionSampler = reflector();";
-        if (code.split(declaration).length !== 2)
-          this.error("Recheck Water2Mesh reflector disposal for this Three.js version.");
-        return code.replace(declaration, `${declaration}
-          ( this.waterBody.dropViewReflectors ??= new Set() ).add( reflectionSampler );`);
+        const imports = "viewportSafeUV, viewportSharedTexture";
+        const refraction = "const refractionSampler = viewportSharedTexture( viewportSafeUV( refractorUV ) );";
+        if ([declaration, imports, refraction].some(part => code.split(part).length !== 2))
+          this.error("Recheck the Water2Mesh adapter for this Three.js version.");
+        return code
+          .replace(imports, "cameraNear, cameraFar, linearDepth, smoothstep, viewportDepthTexture, viewportSharedTexture")
+          .replace(declaration, `${declaration}
+            ( this.waterBody.dropViewReflectors ??= new Set() ).add( reflectionSampler );`)
+          // Fade each refracted sample in only when the opaque surface lies
+          // behind the water. Three nearby samples soften hard, moving depth
+          // edges. Share one color capture and one depth capture across taps.
+          .replace(refraction, `const viewportColor = viewportSharedTexture();
+            const viewportDepth = viewportDepthTexture();
+            const waterDepth = linearDepth();
+            const viewRange = cameraFar.sub( cameraNear );
+            const originalColor = viewportColor.sample( screenUV );
+            const sampleRefracted = uv => {
+              const sampleUV = uv.clamp( 0, 1 );
+              const gap = linearDepth( viewportDepth.sample( sampleUV ) ).sub( waterDepth ).mul( viewRange );
+              const weight = smoothstep( 0.01, 0.14, gap );
+              return mix( originalColor, viewportColor.sample( sampleUV ), weight );
+            };
+            const inner = sampleRefracted( screenUV.add( offset.mul( 0.55 ) ) );
+            const mid = sampleRefracted( screenUV.add( offset.mul( 0.8 ) ) );
+            const outer = sampleRefracted( refractorUV );
+            const refractionSampler = inner.add( mid.mul( 2 ) ).add( outer ).mul( 0.25 );`);
       },
       resolveId(source, importer) {
         if (!importer || !source.startsWith(".")) return null;

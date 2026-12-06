@@ -36,7 +36,10 @@ angles. A raster depth bias gives the water priority over coincident triangles
 without raising the waterline. The pass is
 skipped for hidden groups, SECTION, other display styles and path tracing. The
 source material and geometry remain the basis for export. The pinned WebGPU
-adapter collects the add-on's reflector nodes for disposal with the preview.
+adapter uses three depth-weighted taps from a shared viewport capture to soften
+moving refraction edges. Foreground samples fall back to the undistorted
+background at the current pixel. The adapter also collects the add-on's
+reflector nodes for disposal with the preview.
 
 ## WebGPU tuning
 
