@@ -49,6 +49,10 @@ test("water welds duplicated box vertices and renders only the selected side of 
   assert.deepEqual(patch.remainder, []);
   assert.equal(patch.nonPlanar, false);
   near(patch.normal, new THREE.Vector3(0, 1, 0));
+  const grass = buildWaterPatch(data, upward, { inset: false, hideClosedShell: false });
+  assert.equal(grass.faces.size, 2);
+  assert.equal(grass.remainder.length, 30);
+  assert.ok(Math.max(...grass.uvs) > Math.max(...patch.uvs));
 });
 
 test("water leaves disconnected coplanar faces and warns at a gradual bend", () => {

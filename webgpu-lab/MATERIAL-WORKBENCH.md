@@ -81,6 +81,16 @@ snapshots retain the selected node name and model-space plane as GLB metadata.
 On reopening, the Workbench rematches the selection and reports missing geometry.
 Other renderers, including Cycles, use the authored geometry and material.
 
+## Experimental GRASS preview
+
+Click an upward-facing planar lawn patch, then select **GRASS → APPLY**.
+The preview draws procedural colour variation and short, irregular 3D blades
+on the connected patch while preserving separate faces. One grass patch is
+active at a time. WATER can coexist on a separate mesh. **REMOVE GRASS** and
+**UNDO** restore the previous appearance. GRASS appears in raster ORIGINAL
+with SECTION off. It is session-only and uses the original material for path
+tracing, GLB and `.dvrender` export. The first version uses stationary blades.
+
 ## Texture mapping and exports
 
 After CLEAR MAPS, newly uploaded maps use real-world metre mapping instead of scaling the exporter's

@@ -95,7 +95,7 @@ function insetBoundary(faces, triangles, edges, keys, local, inset) {
   return shifted;
 }
 
-export function buildWaterPatch(data, faceIndex) {
+export function buildWaterPatch(data, faceIndex, { inset = true, hideClosedShell = true } = {}) {
   const { world, keys, triangles, edges, tolerance } = data;
   const seed = triangles[faceIndex];
   if (!seed?.valid) throw new Error(surfaceError);
@@ -128,17 +128,20 @@ export function buildWaterPatch(data, faceIndex) {
       if (!faces.has(neighbor) && alignment > 0.9) nonPlanar = true;
     }
   }
-  const inset = Math.min(WATER_SURFACE.insetMetres, bounds.getSize(new THREE.Vector3()).length() / 100);
-  const shifted = insetBoundary(faces, triangles, edges, keys, local, inset);
+  const insetDistance = Math.min(WATER_SURFACE.insetMetres, bounds.getSize(new THREE.Vector3()).length() / 100);
+  const shifted = inset ? insetBoundary(faces, triangles, edges, keys, local, insetDistance) : local;
   const positions = [], uvs = [];
   for (const face of faces) for (const vertex of triangles[face].vertices) {
     const { x, y } = shifted.get(keys[vertex]);
     positions.push(x, y, 0);
     uvs.push(x, y);
   }
-  const island = connectedFaces(faceIndex, triangles, edges, () => true);
-  const closed = [...island].every(face => triangles[face].edges.every(edge => edges.get(edge).length === 2));
-  const hidden = closed ? island : faces;
+  let hidden = faces;
+  if (hideClosedShell) {
+    const island = connectedFaces(faceIndex, triangles, edges, () => true);
+    if ([...island].every(face => triangles[face].edges.every(edge => edges.get(edge).length === 2)))
+      hidden = island;
+  }
   const remainder = triangles.flatMap(({ vertices }, face) => hidden.has(face) ? [] : vertices);
   const downhill = up.clone().negate().addScaledVector(normal, normal.y).applyQuaternion(inverse);
   const flow = downhill.lengthSq() < 0.0025 ? new THREE.Vector2(0.8, 0.6) :

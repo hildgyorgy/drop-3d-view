@@ -55,6 +55,51 @@ function poolFixture({ vertical = false } = {}) {
 }
 
 for (const backend of ["webgl", "webgpu"]) {
+  test(`Workbench previews and removes geometric grass in ${backend}`, async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
+    if (backend === "webgpu") {
+      const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
+      if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(adapter).toBe(true);
+      else test.skip(!adapter, "WebGPU adapter unavailable");
+    }
+    await page.setInputFiles("#fileInput", poolFixture());
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#aboutButton").click();
+    await page.locator("#materialWorkbenchEntry").click();
+    await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
+    await expect(page.locator("#workbenchMaterial")).toContainText("Pool surface");
+
+    await page.locator("#workbenchType").selectOption("grass");
+    await page.locator("#workbenchApply").click();
+    await expect(page.locator("#workbenchStatus")).toHaveText("GRASS · RASTER PREVIEW ONLY");
+    const greenMinusBlue = async path => {
+      const png = await page.screenshot({ clip: { x: 575, y: 365, width: 130, height: 70 }, path });
+      return page.evaluate(async encoded => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${encoded}`)).blob());
+        const canvas = new OffscreenCanvas(1, 1);
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0, 1, 1);
+        bitmap.close();
+        const [, green, blue] = context.getImageData(0, 0, 1, 1).data;
+        return green - blue;
+      }, png.toString("base64"));
+    };
+    await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
+    await greenMinusBlue(testInfo.outputPath("grass.png"));
+    await page.getByRole("button", { name: "REMOVE GRASS" }).click();
+    await expect.poll(() => greenMinusBlue()).toBeLessThan(-10);
+    await page.locator("#workbenchUndo").click();
+    await expect.poll(() => greenMinusBlue()).toBeGreaterThan(10);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const backend of ["webgl", "webgpu"]) {
   test(`Workbench saves, restores and removes a vertical water face in ${backend}`, async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));

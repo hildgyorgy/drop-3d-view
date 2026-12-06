@@ -96,7 +96,7 @@ function animate(time) {
   if (!State.pathTracerActive && !measurements?.isMeasurementDragging())
     State.controls.update();
 
-  if (!renderPhoto1() && !materialWorkbench?.renderWorkbenchWater())
+  if (!renderPhoto1() && !materialWorkbench?.renderWorkbenchSurfaces())
     renderer.render(scene, State.camera);
 
   updatePerformanceStats(time, getPhoto1Stats());

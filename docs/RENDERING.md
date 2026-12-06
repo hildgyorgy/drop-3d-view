@@ -54,6 +54,15 @@ background visible at its original screen position while retaining the
 animated reflection. **NORMAL** restores the ordinary preview. The comparison
 resets on model load and is excluded from all exports.
 
+## Experimental grass preview
+
+GRASS uses the connected planar selection and the same raster-only surface
+replacement as WATER. Broad and fine procedural colour variation covers the
+patch without repeating a source tile. A shared, instanced grass tuft uses
+deterministic area-weighted placement, size, rotation and tint, capped at
+12,000 instances. Grass receives scene shadows. The preview skips SECTION,
+hidden groups and path tracing. It adds no asset downloads.
+
 ## WebGPU tuning
 
 Debug WEBGPU TUNING exposes **GLASS BLUR**, 0–1, default **0.25**. Changes update a shared shader uniform live without rebuilding or recompiling; SAVE/COPY JSON/RESET include `glassBlur`. 1 restores upstream mip selection, 0 removes roughness-driven mip blur (texture filtering remains). Like other tuning controls, it is disabled during path tracing. `webgpu-lab/transmission-blur.js` injects the uniform with a version-checked Vite transform targeting only Three.js' raster `getTransmissionSample`; authored materials, exports and path-tracer shading are unchanged. This globally reduces rough transmission blur in the WebGPU raster preview, including intentionally rough glass.

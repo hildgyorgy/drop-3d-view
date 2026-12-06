@@ -14,6 +14,8 @@
 
 - Workbench WATER previews one connected planar patch in raster ORIGINAL. WebGL uses Water2 and debug WebGPU uses Water2Mesh. UNDO and REMOVE WATER are reversible. The selected plane persists as GLB metadata in saved copies and `.dvrender` snapshots. Path tracing and Cycles use the underlying geometry and material.
 
+- Workbench GRASS previews one upward-facing connected planar lawn with procedural colour and instanced blades in raster ORIGINAL. It is reversible and session-only. Water can coexist on a separate mesh.
+
 - WebGPU path tracing uses **12 general bounces**, **0.01 roughness** for exporter-marked clear glass, and **0.35 glossy filtering**. The user selected these values after checking overlapping glass and detail through the windows.
 
 - WebGPU raster preview: live **GLASS BLUR** slider in debug WEBGPU TUNING, 0–1, default **0.25**; SAVE/COPY JSON/RESET supported. Material/export data and path tracing unchanged.
@@ -40,6 +42,7 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-06, Workbench GRASS** | Rebuilt both renderer packages. The first pass passed all 13 WebKit smoke checks. The final shading adjustment passed 167 unit and 8 targeted Workbench smoke checks with a required WebGPU adapter. Inspected WebGL and WebGPU lawn fixture captures. Large-lawn performance and native Safari/mobile remain unverified. |
 | **2026-12-06, Workbench WATER** | Rebuilt both renderer packages. **167 unit / 11 WebKit smoke checks passed** with a required WebGPU adapter. Checked animated water during orbit on a closed-shell pool fixture with an overlapping floor, and vertical water application, save, reopen and removal on both backends. Inspected fixture captures. The user-reported scene, large-model cost, native Safari and mobile remain unverified. |
 | **2026-12-05, WebGPU glass** | The user verified that 12 bounces removed abrupt darkening and selected 0.01 roughness with 0.35 glossy filtering for clear glass. The final local build passed 161 unit checks and the WebKit kernel-switch smoke check with a required WebGPU adapter. Visual confirmation applies to the tested scene. |
 | **2026-12-05, debug kernel picker** | **161 unit / 7 WebKit smoke checks passed** with a required WebGPU adapter. Covered both kernels accumulating, live switch without page reload, selection persistence across device recovery, and normal WebGL rendering. Rebuilt the public packages locally. An unavailable-WebGPU startup probe made no request for the WebGL bundle. |

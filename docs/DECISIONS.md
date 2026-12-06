@@ -44,6 +44,10 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 WATER uses the connected planar patch under the clicked face with Three.js r187 Water2 on WebGL and Water2Mesh on WebGPU. Matching world positions across UV seams preserves the selected patch in grouped exports. The raster pass also hides any remaining faces of a closed water shell while preserving disconnected parts and the original source geometry. Saved GLBs can restore the preview using model-space plane metadata in place of unstable triangle indices. A Cycles water material requires separate visual verification.
 
+## Give presentation grass colour variation and geometry
+
+GRASS uses a procedural ground map to remove repeated tiles and instanced short blades to add depth. The prototype targets one selected planar lawn for predictable placement and a bounded draw cost. It stays session-only while the appearance is being evaluated. Broader terrain coverage and wind need separate tests on representative scenes.
+
 ## Deliberate UI ownership
 
 FILE owns GLB import/save and opens beneath its button. Optional Workbench, tape and Blender tools live under i. Render scenes belong to the Blender panel's IMPORT / EXPORT tab; native connection/job controls belong to RENDER. Hide only that tab on phones/tablets, not on narrow desktop windows. Keep panels nonmodal, concise and consistent; preserving easy live presentation is the design goal.

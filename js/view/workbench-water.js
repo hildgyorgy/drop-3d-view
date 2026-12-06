@@ -101,6 +101,18 @@ export function createWaterPreview(source, faceIndex, sceneSize, { suggestUpward
 }
 
 export function renderWaterPreview(preview, renderer, scene, camera, diagnostic) {
+  const unmount = mountSurfacePreview(preview, scene, camera, diagnostic === "surface-only");
+  if (!unmount) return false;
+  try {
+    preview.setRefractionDistortion?.(diagnostic !== "undistorted");
+    renderer.render(scene, camera);
+  } finally {
+    unmount();
+  }
+  return true;
+}
+
+export function mountSurfacePreview(preview, scene, camera, hideRemainder = false) {
   const { source, mesh } = preview;
   for (let object = source; object !== scene; object = object.parent) {
     if (!object?.visible) return false;
@@ -118,17 +130,13 @@ export function renderWaterPreview(preview, renderer, scene, camera, diagnostic)
     preview.remainder = updated;
     preview.sourceGeometry = geometry;
   }
-  if (preview.remainder && diagnostic !== "surface-only") source.geometry = preview.remainder;
+  if (preview.remainder && !hideRemainder) source.geometry = preview.remainder;
   else source.layers.mask = 0;
-  preview.setRefractionDistortion?.(diagnostic !== "undistorted");
-  mesh.layers.mask = mask;
+  mesh.traverse(object => { object.layers.mask = mask; });
   scene.add(mesh);
-  try {
-    renderer.render(scene, camera);
-  } finally {
+  return () => {
     scene.remove(mesh);
     source.geometry = geometry;
     source.layers.mask = mask;
-  }
-  return true;
+  };
 }
