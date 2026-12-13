@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reconciled **2026-12-05**. This is a distinction between direction, candidates and deferred work.
+Last reconciled **2026-12-13**.
 
 ## Agreed direction
 
@@ -28,7 +28,7 @@ Last reconciled **2026-12-05**. This is a distinction between direction, candida
 ## Investigation candidates, not promises
 
 - Physical sun-through-glass lighting and caustics; retire approximations only when a real replacement is verified on representative scenes.
-- Evaluate both debug **0.0.30** WebGPU kernels on representative models and devices. Native Safari ran both on one demo. Prioritize repeatability, time to the first traced frame, sustained progress and device stability. Test Three.js r188 separately once the stable package is available. The **2026-12-04** upstream check found r187 still published as latest and confirmed that 0.0.30 supports its timestamp API. See [rendering](RENDERING.md).
+- Evaluate both debug **0.0.31** WebGPU kernels on representative models and devices. Native Safari ran both on one demo with 0.0.30. Prioritize repeatability, time to the first traced frame, sustained progress and device stability. Test Three.js r188 separately once the stable package is available. The **2026-12-13** upstream check found r187 still published as latest. See [rendering](RENDERING.md).
 - Geographic/date/time sun studies beyond current exported/manual sun direction.
 - Finer visibility selection beyond top-level groups.
 - More complete support-site documentation for the native connection and newer tools, in the separate `app-support` repo.

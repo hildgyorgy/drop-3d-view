@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "three": "0.187.0",
-    "three-gpu-pathtracer": "0.0.30",
+    "three-gpu-pathtracer": "0.0.31",
     "three-gpu-pathtracer-webgl": "npm:three-gpu-pathtracer@0.0.28",
-    "three-mesh-bvh": "0.10.0",
+    "three-mesh-bvh": "0.10.1",
     "three-mesh-bvh-webgl": "npm:three-mesh-bvh@0.9.17"
   },
   "devDependencies": {

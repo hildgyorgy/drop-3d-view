@@ -16,6 +16,8 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 **2026-12-05, follow-up user comparison:** both screenshots showed 151 samples with ARCH GLASS on; the user reported 86 seconds for Megakernel and 96 seconds for Wavefront. This single run supports retaining Safari's Megakernel default, not a universal kernel ranking. Keep both selectable in debug, wait for stable Three.js r188, then evaluate and decide on public WebGPU integration. Public behavior stays unchanged in the meantime.
 
+**2026-12-13.** Adopt tracer 0.0.31 with its required BVH 0.10.1 in the WebGPU debug build. The release addresses UV1 sampling used by Workbench meter mapping. Its Three.js peer range includes r187, so the existing pin lets us evaluate the tracer fixes independently of the r188 raster and lighting changes. Keep the existing WebGL aliases and the Safari kernel default. See the [upstream release](https://github.com/gkjohnson/three-gpu-pathtracer/releases/tag/v0.0.31).
+
 ## Native extension connection
 
 **Problem:** direct HTTPS-page → HTTP-loopback access is browser/permission dependent; asking architects to manage a separate server is poor UX. **Decision:** detect the companion extension and use Native Messaging with explicit native approval. The native relay may use its own loopback HTTP service; the web page does not. SAVE A RENDER SCENE remains the file-based alternative. Do not revive the retired direct HTTP selector from historical documentation.

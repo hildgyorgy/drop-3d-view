@@ -1,6 +1,6 @@
 # Current project status
 
-**Reviewed: 2026-12-05.** Application **2.0.0**. Runtime baseline at handoff is `bbbcb45` (`transparency, roughness`). Live GitHub Pages deployment was not independently checked during this handoff.
+**Reviewed: 2026-12-13.** Application **2.0.0**. The local debug WebGPU build includes tracer **0.0.31** and BVH **0.10.1**. Live GitHub Pages deployment was not checked.
 
 ## Implemented and established
 
@@ -20,7 +20,7 @@
 
 - WebGPU raster preview: live **GLASS BLUR** slider in debug WEBGPU TUNING, 0–1, default **0.25**; SAVE/COPY JSON/RESET supported. Material/export data and path tracing unchanged.
 
-- The normal view uses WebGL. The WebGPU-only debug view uses Three.js r187, tracer 0.0.30 and BVH 0.10.0, with a persistent Wavefront/Megakernel choice in the info panel.
+- The normal view uses WebGL. The WebGPU-only debug view uses Three.js r187, tracer 0.0.31 and BVH 0.10.1, with a persistent Wavefront/Megakernel choice in the info panel.
 - Desktop Safari defaults to the 500,000-budget Megakernel and offers Wavefront at 750,000. Foreground native Safari 27.2 ran both kernels on one demo. Sustained performance and repeatability across scenes remain open. See [measurements](RENDERING.md#in-app-path-tracing).
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
 - ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF; GLASS LIGHT dormant/hidden.
@@ -29,7 +29,7 @@
 
 ## Known limitations and open questions
 
-1. **Physical glass:** WebGPU tracer 0.0.30 still uses opacity to attenuate ordinary shadow rays. Full transmission/IOR shadow transport remains open and ARCH GLASS is an approximation. Preserve authored physical glass.
+1. **Physical glass:** WebGPU tracer 0.0.31 still uses opacity to attenuate ordinary shadow rays. Full transmission/IOR shadow transport remains open and ARCH GLASS is an approximation. Preserve authored physical glass.
 2. **WebGPU adapter parity:** asynchronous BVH workers are available. The WebGPU tracer uses fixed limits of 12 general bounces and 10 alpha passes and lacks WebGL imported-target parity and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
 3. **Memory/stability:** large-model/long-run memory behavior is not resolved by upstream release notes. A prior parallel GPU run produced Metal `Impacting Interactivity` device loss; recovery worked, but long-run stability is not certified.
 4. **Safari visuals:** targeted checks have passed, but a full representative LACQUERED/glass/PMREM/sphere/UV/fixed-Retina-frame parity matrix remains uncompleted. Distinguish real Safari from Playwright WebKit.
@@ -42,6 +42,7 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-13, WebGPU tracer 0.0.31 and BVH 0.10.1** | Rebuilt both public packages locally. Generated WebGL files were byte-identical. All 169 unit checks and 13 WebKit smoke checks passed with a required WebGPU adapter, including both kernels accumulating, live switching, BVH worker cancellation and the viewer's recovery flow. A Workbench UV1 checker texture on DEMO 2 was visible in the raster reference and in both traced images. Native Safari, Firefox and long-run stability were not checked. |
 | **2026-12-06, Workbench WATER and GRASS** | User accepted the final water appearance and grass controls. Both renderer packages rebuilt, with 169 unit checks and six focused WebKit smoke checks passing with a required WebGPU adapter. Checked pool animation during orbit, vertical water save/reopen/removal and shared-material grass at 10×. Inspected lawn captures and compared before/after pool renders on WebGL and WebGPU. Large-lawn frame rate, larger pools, native Safari and mobile remain unverified by these checks. |
 | **2026-12-05, WebGPU glass** | The user verified that 12 bounces removed abrupt darkening and selected 0.01 roughness with 0.35 glossy filtering for clear glass. The final local build passed 161 unit checks and the WebKit kernel-switch smoke check with a required WebGPU adapter. Visual confirmation applies to the tested scene. |
 | **2026-12-05, debug kernel picker** | **161 unit / 7 WebKit smoke checks passed** with a required WebGPU adapter. Covered both kernels accumulating, live switch without page reload, selection persistence across device recovery, and normal WebGL rendering. Rebuilt the public packages locally. An unavailable-WebGPU startup probe made no request for the WebGL bundle. |
@@ -56,7 +57,7 @@ Mobile, full visual parity, long-run stability and deployment remain unverified 
 ## Continue from a new session
 
 1. Read [AGENTS.md](../AGENTS.md), this page and only the relevant topic docs.
-2. Inspect Git status and actual source; preserve unrelated changes. Treat the runtime baseline above as dated, not a substitute for checking HEAD.
+2. Inspect Git status and actual source, and preserve unrelated changes. Check HEAD against the dated status above.
 3. Keep both kernels selectable in the WebGPU-only debug view, with Safari's Megakernel default. The user's December 5 follow-up reached 151 displayed samples with ARCH GLASS on in 86 seconds (Megakernel) and 96 seconds (Wavefront); actual render-buffer dimensions and hardware were not independently captured for that run. Wait for stable Three.js r188, evaluate it, then decide on public WebGPU integration as agreed in [ROADMAP](ROADMAP.md). No public promotion is authorized for the current stage.
 4. For renderer work, use the verification matrix in [RENDERING](RENDERING.md). For interchange, start with [IMPORT_EXPORT](IMPORT_EXPORT.md) and its source validators.
 5. Close a significant task by updating the affected topic/status/decision documents. Keep `PROJECT_HANDOFF.md` a short index, not another growing journal.

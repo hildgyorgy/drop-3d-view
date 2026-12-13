@@ -279,7 +279,7 @@ photo1Button?.addEventListener("click", () => {
 export function deactivatePhoto1({ restoreStatus = true } = {}) {
   if (!State.pathTracerActive && !tracer) return;
   ++activation;
-  // In the pinned 0.0.30, dispose() does not cancel an in-flight setScene().
+  // In the pinned 0.0.31, dispose() does not cancel an in-flight setScene().
   // Cancel the scene build first so it cannot install resources after disposal.
   tracer?._sceneAbortController.abort();
   tracer?.dispose();
