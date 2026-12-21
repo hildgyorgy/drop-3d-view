@@ -125,32 +125,6 @@ export function createWorkbenchSpherePreview(element) {
     sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), material);
     scene.add(sphere);
     canvas.hidden = false;
-    canvas.dataset.rendererBackend = renderer.isWebGPURenderer ? "webgpu" : "webgl";
-    if (!renderer.isWebGPURenderer) {
-      let contextLost = false;
-      canvas.addEventListener("webglcontextlost", event => {
-        event.preventDefault();
-        contextLost = true;
-        cancelAnimationFrame(frame);
-        frame = 0;
-      });
-      canvas.addEventListener("webglcontextrestored", () => {
-        if (!contextLost) return;
-        contextLost = false;
-        try {
-          // The old PMREM target belonged to the lost context. Do not dispose
-          // it through the newly restored context; only release its reference.
-          environmentTarget = null;
-          rebuildEnvironment();
-          schedule();
-        } catch (error) {
-          console.error("Material preview resources could not be restored", error);
-          window.dispatchEvent(new CustomEvent("dropview:gpu-device-lost", {
-            detail: { api: "WebGL", scope: "material-preview", message: error.message }
-          }));
-        }
-      });
-    }
     element.classList.add("has-renderer");
     updateMaterial();
   }

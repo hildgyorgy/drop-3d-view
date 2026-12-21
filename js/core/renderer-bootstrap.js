@@ -1,5 +1,3 @@
-/* One document/UI, with renderer-specific module graphs selected at startup. */
-import { chooseRendererBackend } from "./backend-choice.js?v=pathtracer-kernels-1";
 import { clearBackendHandoff, saveBackendHandoff,
   takeBackendHandoff } from "./backend-handoff.js?v=embedded-hdri-1";
 import {
@@ -8,13 +6,7 @@ import {
   sendEmbedEvent
 } from "./embed-bridge.js";
 
-const localRendererPorts = { webgl: "8002", webgpu: "8001" };
-const localComparison = location.hostname === "127.0.0.1" &&
-  Object.values(localRendererPorts).includes(location.port);
-const packagedRenderers = window.__DROP_VIEW_RENDERER_PACKAGES__ || null;
-const debugEnabled = new URLSearchParams(location.search).get("rendererDebug") === "1";
 const recoveryKey = "drop-view-gpu-recovery";
-const backend = chooseRendererBackend(debugEnabled, Boolean(navigator.gpu));
 const embedConfig = readEmbedConfiguration();
 
 async function start() {
@@ -55,18 +47,11 @@ async function start() {
       }
     })();
   });
-  if (!backend)
-    throw new Error("WebGPU is unavailable. Open the viewer without rendererDebug=1 to use WebGL.");
-
-  if (packagedRenderers) {
-    const moduleUrl = new URL(packagedRenderers[backend], document.baseURI).href;
-    app = await import(/* @vite-ignore */ moduleUrl);
-  } else if (localComparison && location.port !== localRendererPorts[backend]) {
-    const moduleUrl = `http://127.0.0.1:${localRendererPorts[backend]}/js/main.js?v=renderer-ab`;
-    app = await import(/* @vite-ignore */ moduleUrl);
-  } else {
-    app = await import("../main.js?v=renderer-ab");
-  }
+  if (!navigator.gpu) throw new Error("WebGPU is required. Open this page in a WebGPU-capable browser.");
+  const packagedRenderer = window.__DROP_VIEW_RENDERER_PACKAGE__;
+  app = packagedRenderer
+    ? await import(/* @vite-ignore */ new URL(packagedRenderer, document.baseURI).href)
+    : await import("../main.js");
   await app.bootPromise;
   enableEmbedBridge(app, embedConfig);
 

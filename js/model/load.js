@@ -73,7 +73,7 @@ const dracoLoader = new DRACOLoader();
 const modelOpenGate = createLatestRequestGate();
 
 dracoLoader.setDecoderPath(
-  "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/"
+  "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/libs/draco/"
 );
 
 function reportOpenFailure(startMessage, retainedMessage) {
@@ -193,7 +193,7 @@ export async function openFile(
         loader.setDRACOLoader(dracoLoader);
 
         result = await loader.loadAsync(objectUrl);
-        if (new URLSearchParams(location.search).has("rendererDebug"))
+        if (new URLSearchParams(location.search).get("rendererDebug") === "1")
           await applyMaterialVariant(result, "Maxon / Redshift PBR");
         preserveGLTFGroupLabels(result);
         assertUsableModelBounds(new THREE.Box3().setFromObject(result.scene));

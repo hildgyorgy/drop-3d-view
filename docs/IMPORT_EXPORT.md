@@ -4,7 +4,7 @@ Checked against viewer source on **2026-12-04**. This document describes the vie
 
 ## GLB workflow
 
-GLB 2.0 is the only supported model input. The UI also opens `.dvrender` scene packages. A standalone `.gltf`, OBJ, FBX or Archicad project is not a supported viewer input. Prefer a self-contained GLB with embedded images; Draco-compressed geometry uses the pinned r187 jsDelivr decoder on demand and therefore needs connectivity.
+GLB 2.0 is the only supported model input. The UI also opens `.dvrender` scene packages. A standalone `.gltf`, OBJ, FBX or Archicad project is not a supported viewer input. Prefer a self-contained GLB with embedded images; Draco-compressed geometry uses the pinned r188 jsDelivr decoder on demand and therefore needs connectivity.
 
 Opening a GLB preserves its node hierarchy/top-level labels for GROUPS. Runtime geometry is recentered for viewing; camera metadata is translated consistently. The interchange uses glTF's Y-up world and metre convention; TAPE MEASURE assumes the file's scale is correct. Do not silently normalize arbitrary authoring-unit mistakes.
 
@@ -33,7 +33,7 @@ The viewer consumes only the documented emitter subset: center, unit normal/widt
 
 Physical glass is transmission with IOR and zero/absent volume thickness; alpha MASK remains coverage/cutout. Workbench can create equivalent thin-glass semantics from any application's material. Different engines may calibrate eligible glass separately: viewer parameters and Cycles-only adjustments must not be conflated.
 
-Legacy **Both** exports may contain `KHR_materials_variants`. Ordinary view retains default materials; debug selects `Maxon / Redshift PBR` when available, independently of renderer choice. The current exporter does not create these dual variants. See [variant compatibility](../webgpu-lab/MATERIAL-VARIANTS.md).
+Legacy **Both** exports may contain `KHR_materials_variants`. Ordinary view retains default materials; debug selects `Maxon / Redshift PBR` when available. The current exporter does not create these dual variants. See [variant compatibility](../webgpu-lab/MATERIAL-VARIANTS.md).
 
 ## `.dvrender` v1
 
@@ -51,7 +51,7 @@ Manifest fields: `version: 1`, safe `.glb` `fileName`, validated `viewSession`, 
 - `viewSession` retains camera pose/projection/target/zoom, orthographic frustum where applicable, display/navigation state, groups and ordinary scene controls. Debug preview tuning and transient ARCH GLASS overrides are not part of this contract.
 - `renderSize` uses physical canvas pixels, not CSS dimensions. Imported size/aspect stays fixed across window resizing and projection changes until another model is opened.
 - New jobs default to 500 samples, 6 bounces and 10 transmissive bounces. Counts are validated and must not be reduced silently.
-- `producer` includes app version, renderer revision (`webgl-photo-3`) and HDRI identity. It is required by the current decoder; older descriptions promising producer-less package support are obsolete. General compatibility-warning helpers do not override decoder validation.
+- `producer` includes app version, renderer revision (`webgpu-r188` for newly exported files) and HDRI identity. It is required by the current decoder; older descriptions promising producer-less package support are obsolete. General compatibility-warning helpers do not override decoder validation.
 - Optional thumbnail: JPEG, aspect preserved, at most 640 pixels on the longer side and 256 KiB before base64 encoding. Invalid optional previews can be ignored without discarding the scene.
 - Maximum file size is 2 GiB, manifest 4 MiB, resources two. Lengths, magic, names, view/settings and environment are checked before scene replacement. Legacy experimental manifests containing `workbench` or `resolvedModel` are rejected; re-export them.
 

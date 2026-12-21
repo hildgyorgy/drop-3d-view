@@ -58,8 +58,8 @@ function savedSettings() {
   catch { return { ...DEFAULT_WEBGPU_TUNING }; }
 }
 
-export function initWebGpuTuning(onChange) {
-  if (!new URLSearchParams(location.search).has("rendererDebug")) {
+export function initWebGpuTuning(onChange, onTransmittedGlassShadows, onLayeredGlass) {
+  if (new URLSearchParams(location.search).get("rendererDebug") !== "1") {
     const settings = { ...DEFAULT_WEBGPU_TUNING };
     onChange(settings);
     return settings;
@@ -71,6 +71,12 @@ export function initWebGpuTuning(onChange) {
   panel.innerHTML = `<summary>WEBGPU TUNING</summary>
     <div class="webgpu-tuning-body">
       <p>Live preview settings. The two glass controls affect WHITE/HIDDEN and B&W separately. SHADOW STRENGTH controls cast shadows on the model and ground together. 100% is the original look; above 100% adds artistic darkening only in shadowed areas.</p>
+      <label title="Include physical glass in the shadow map in ORIGINAL">
+        <input type="checkbox" id="transmittedGlassShadows"> TRANSMITTED GLASS SHADOWS
+      </label>
+      <label title="Draw glass seen through other panes in ORIGINAL">
+        <input type="checkbox" id="layeredGlass"> LAYERED GLASS
+      </label>
       <div class="webgpu-tuning-controls"></div>
       <div class="webgpu-tuning-actions">
         <button type="button" data-action="save">SAVE</button>
@@ -91,7 +97,7 @@ export function initWebGpuTuning(onChange) {
     .webgpu-tuning p { margin:2px 0 10px; color:#555; letter-spacing:0; }
     .webgpu-tuning label { display:block; margin:8px 0; }
     .webgpu-tuning label span { display:flex; justify-content:space-between; }
-    .webgpu-tuning input { width:100%; margin:4px 0 0; accent-color:#f23b2f; }
+    .webgpu-tuning input[type="range"] { width:100%; margin:4px 0 0; accent-color:#f23b2f; }
     .webgpu-tuning-actions { display:flex; gap:5px; flex-wrap:wrap; margin-top:10px; }
     .webgpu-tuning button { font:inherit; padding:5px 7px; border:1px solid #aaa;
       background:white; color:#222; cursor:pointer; }
@@ -101,6 +107,11 @@ export function initWebGpuTuning(onChange) {
   `;
   document.head.appendChild(style);
   document.body.appendChild(panel);
+
+  const glassShadows = panel.querySelector("#transmittedGlassShadows");
+  glassShadows.addEventListener("change", () => onTransmittedGlassShadows(glassShadows.checked));
+  const layeredGlass = panel.querySelector("#layeredGlass");
+  layeredGlass.addEventListener("change", () => onLayeredGlass(layeredGlass.checked));
 
   const inputs = new Map();
   const container = panel.querySelector(".webgpu-tuning-controls");
@@ -157,6 +168,14 @@ export function initWebGpuTuning(onChange) {
     }
   });
   panel.querySelector('[data-action="reset"]').addEventListener("click", () => {
+    if (glassShadows.checked) {
+      glassShadows.checked = false;
+      onTransmittedGlassShadows(false);
+    }
+    if (layeredGlass.checked) {
+      layeredGlass.checked = false;
+      onLayeredGlass(false);
+    }
     Object.assign(settings, DEFAULT_WEBGPU_TUNING);
     for (const [key, { input, value }] of inputs) {
       input.value = settings[key];

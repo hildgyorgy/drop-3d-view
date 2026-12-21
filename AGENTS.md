@@ -10,8 +10,8 @@
 ## Product and implementation
 
 - Keep the viewer quick, uncluttered and useful for architectural presentations. Use the existing English UI, restrained monospace labels, red actions and nonmodal panels; see `docs/DESIGN.md`.
-- Preserve one shared application/UI. Ordinary URLs use WebGL. `?rendererDebug=1` requires WebGPU and offers a path tracer kernel choice. Do not promote WebGPU to the public default without an explicit decision and compatibility verification.
-- Renderer alternatives belong in the adapter/build system described in `docs/ARCHITECTURE.md`. Keep working raster and path-tracing paths intact; avoid unrelated refactors or dependency upgrades.
+- Preserve one WebGPU application and UI. Ordinary URLs use the default settings. `?rendererDebug=1` exposes the kernel picker and experimental tuning. Require WebGPU and report startup failures clearly.
+- Follow the renderer/build structure in `docs/ARCHITECTURE.md`. Use supported upstream replacements when renderer APIs are retired. Preserve working raster and path-tracing behavior.
 - Edit source, never generated `renderers/` bundles by hand. Rebuild public bundles after runtime source changes and include new hashed assets and obsolete-asset deletions together. Documentation-only changes do not require a renderer rebuild.
 - Preserve source GLBs, metadata, material policy and resource ownership. Use the existing GLB patcher for edited exports. Keep the flattened `.dvrender` v1 contract; do not reintroduce original/resolved dual GLBs or editing history.
 - Final rendering belongs to the separate Drop & View Render project. The browser has no unattended render queue and no direct HTTP bridge client. Browser submissions use the approved extension/native route.

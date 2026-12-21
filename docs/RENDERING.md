@@ -1,37 +1,33 @@
 # Rendering
 
-Source baseline: **2026-12-13**. Library behavior refers to the pinned packages.
+Source baseline: **2026-12-21**. Library behavior refers to the pinned packages.
 
 ## Backends and maturity
 
 | Path | Role and current boundary |
 | --- | --- |
-| WebGL raster | Public/default viewer; established presentation path |
-| WebGPU raster | Experimental comparison backend with separate calibration and TSL adapters |
-| WebGL path tracer | In-app progressive ORIGINAL-mode renderer with pause/resume and a locked camera |
-| WebGPU path tracer | Experimental adapter; not declared visually equivalent to WebGL/Cycles |
-| Blender/Cycles | Native companion final render, not browser execution |
+| WebGPU raster | Default interactive presentation path |
+| WebGPU path tracer | In-app progressive ORIGINAL mode with pause/resume and a locked camera |
+| Blender/Cycles | Native companion final render |
 
-Ordinary URLs use WebGL. `?rendererDebug=1` requires WebGPU and reports a startup error if it is unavailable. The debug info panel chooses the path tracer kernel while keeping the WebGPU raster preview.
+The viewer requires WebGPU. `?rendererDebug=1` exposes the kernel picker, WEBGPU TUNING and ARCH GLASS. The normal view uses the built-in calibration.
 
-Both renderer graphs pin **Three.js 0.187.0** and build with **Vite 8.2.2**. WebGL uses **three-gpu-pathtracer 0.0.28** and **three-mesh-bvh 0.9.17** through Vite's WebGL aliases. The debug WebGPU graph uses **tracer 0.0.31** and **BVH 0.10.1**. The tracer's browser BVH traversal is shader-based; using WebGPU does not itself mean direct hardware RT-unit access.
+The bundle uses **Three.js 0.188.0**, **three-gpu-pathtracer 0.0.31**, **three-mesh-bvh 0.10.1** and **Vite 8.4.5**. The browser tracer traverses the BVH in shaders.
 
 ## Raster light, color and shadows
 
-- Both previews use subtle HDRI fill/reflections (environment intensity 0.2), a directional sun and a neutral background. The HDRI sun is aligned to the viewer's sun direction. The visible backdrop normally does not show the HDRI image.
-- Both renderers output sRGB with ACES tone mapping. Color/emissive textures are sRGB; normal and packed data textures are linear. Physical pixel size and CSS viewport size differ on Retina devices.
+- The raster preview uses subtle HDRI fill/reflections (environment intensity 0.2), a directional sun and a neutral background. The HDRI sun is aligned to the viewer's sun direction. The visible backdrop normally does not show the HDRI image.
+- The viewer outputs sRGB with ACES tone mapping. Color/emissive textures are sRGB; normal and packed data textures are linear. Physical pixel size and CSS viewport size differ on Retina devices.
 - Environment preparation precedes showing a new model, preventing a late lighting jump. If the default HDRI cannot load, direct light remains. Shared decoded HDR data is clamped to ±65504 before half-float GPU upload; this avoids the previously observed iOS black-preview failure.
 - Sun shadow maps update on demand after model/sun/group/section changes, not on every idle/camera frame. Keep shadow invalidation connected to scene edits.
-- WebGL/WebGPU shadow-catcher appearance is calibrated separately. WebGPU keeps its shadow pipeline allocated when SHADOW/WIRE toggles change; toggling only the contribution avoids stale depth-texture/shader state.
+- The renderer keeps its shadow pipeline allocated when SHADOW/WIRE toggles change; toggling only the contribution avoids stale depth-texture/shader state.
 - B&W uses thresholded direct sunlight, avoiding HDRI fill erasing self-shadows. Glass/cutouts have dedicated behavior; black-background mode is reversible.
 
 ## Experimental water preview
 
-Workbench WATER replaces the selected connected planar patch of a mesh for
-the raster ORIGINAL draw only. Three.js r187 uses `Water2` (512×512 planar reflection and refraction
-passes) on WebGL and `Water2Mesh` (planar reflection and viewport refraction)
-on WebGPU. Both use local procedural ripple maps with an eight-metre repeat
-and a flow speed of 0.17 metres per second.
+Workbench WATER replaces the selected connected planar patch in raster ORIGINAL using
+r188 `Water2Mesh`, with planar reflection and viewport refraction. Its local procedural
+ripple maps have an eight-metre repeat and a flow speed of 0.17 metres per second.
 When generating the maps, a periodic coordinate warp bends wave crests
 and their amplitudes vary across the tile to soften conspicuous bands.
 Gentle normal slopes and anisotropic mip filtering reduce shimmer at grazing
@@ -41,13 +37,10 @@ skipped for hidden groups, SECTION, other display styles and path tracing. The
 source material and geometry remain the basis for export. The pinned WebGPU
 adapter uses three depth-weighted taps from a shared viewport capture to soften
 moving refraction edges. Foreground samples fall back to the undistorted
-background at the current pixel. As in the r187 pool demo, the water draws
-after other transparent objects so orbiting does not reorder its viewport
-capture relative to them. The adapter also collects the add-on's
-reflector nodes for disposal with the preview. Both add-ons mirror along the
-water mesh's transformed local +Z, and the adapters align the Fresnel normal
-with the same plane. For a closed shell, the raster preview hides the rest of
-that shell to avoid competing with surrounding walls. Open or disconnected
+background. Water draws after other transparent objects. The adapter disposes
+the add-on's reflector and aligns its Fresnel normal with the selected plane.
+For a closed shell, the raster preview hides the rest of that
+shell to avoid competing with surrounding walls. Open or disconnected
 geometry outside the selected patch is retained.
 
 ## Experimental grass preview
@@ -65,7 +58,11 @@ path tracing. It adds no asset downloads.
 
 Debug WEBGPU TUNING exposes **GLASS BLUR**, 0–1, default **0.25**. Changes update a shared shader uniform live without rebuilding or recompiling; SAVE/COPY JSON/RESET include `glassBlur`. 1 restores upstream mip selection, 0 removes roughness-driven mip blur (texture filtering remains). Like other tuning controls, it is disabled during path tracing. `webgpu-lab/transmission-blur.js` injects the uniform with a version-checked Vite transform targeting only Three.js' raster `getTransmissionSample`; authored materials, exports and path-tracer shading are unchanged. This globally reduces rough transmission blur in the WebGPU raster preview, including intentionally rough glass.
 
-`full-tuning.js` supplies baked preview defaults outside debug too. Debug exposes WEBGPU TUNING, SAVE/COPY JSON/RESET; browser overrides use `drop-view-webgpu-tuning-v3`. Controls are disabled while path tracing. These are preview controls, not Cycles quality settings or portable material properties.
+`js/view/webgpu-tuning.js` supplies the preview defaults. Debug exposes WEBGPU TUNING with SAVE, COPY JSON and RESET. Browser overrides use `drop-view-webgpu-tuning-v3`. Controls are disabled while path tracing and affect the local preview.
+
+**TRANSMITTED GLASS SHADOWS** is a debug comparison for raster ORIGINAL. It starts off on each page load and RESET turns it off. When enabled, physical glass participates in Three.js r188's transmitted shadow map. The approximation uses the pane's base color and transmission, including the corresponding textures, to tint and attenuate direct light along the original shadow direction. See the [Three.js shadow material API](https://threejs.org/docs/pages/NodeMaterial.html#castShadowNode).
+
+The transmitted map stores the closest caster toward the sun. The debug renderer also captures opaque depth from the same sun camera, excluding the participating glass materials. Opaque depth limits the light reaching the receiver even where a pane overlaps a solid frame in projection. Both maps update on the sun's existing shadow invalidation schedule.
 
 Current defaults:
 
@@ -78,21 +75,15 @@ Current defaults:
 
 **SHADOW STRENGTH** jointly adjusts model-received and ground-catcher shadows. 100% preserves the existing image. Below it, native sun shadow intensity decreases; 100–200% adds an artistic shadow-mask-based darkening, including indirect fill only in shadowed model fragments, and raises ground-catcher opacity. It does not lower sun/HDRI/hemisphere intensity. The extra RGB adjustment excludes non-tone-mapped materials, including binary B&W; already black ink cannot become darker. It is not a physically stronger light-transport simulation and is not exported to GLB/Cycles.
 
-`full-shadow-strength.js` reuses the sun's existing ShadowNode through renderer context hooks. Lighting builds lazily: getOutput must defer mask lookup through a TSL Fn. No extra shadow map/pass is introduced. Preserve chosen strength across SHADOW OFF/ON and WIRE transitions.
+`js/view/shadow-strength.js` reuses the sun's existing ShadowNode through renderer context hooks. Lighting builds lazily, so getOutput defers mask lookup through a TSL Fn. Preserve chosen strength across SHADOW OFF/ON and WIRE transitions.
 
 Non-neutral screen tuning uses a CSS filter on the WebGPU canvas. That creates a stacking context. The canvas must precede `#viewerUI` because adaptive-label CSS deliberately releases the UI's z-index after loading. Appending a filtered canvas last previously hid/intercepted every control.
 
 ## In-app path tracing
 
-Both adapters temporarily replace preview lighting with the active HDRI and restore it on exit. Camera navigation is deliberately locked while accumulating; compose in ORIGINAL first. Path-tracer samples are never stored in GLB or `.dvrender`.
+The tracer temporarily replaces preview lighting with the active HDRI and restores it on exit. Camera navigation locks while samples accumulate. Samples stay in the viewer.
 
-For WebGL tracing, an exported valid sun couples both direction and height to the HDRI; without one, the HDRI keeps its native sun elevation and only the azimuth follows the control. SUN HEIGHT then affects raster ORIGINAL only. The WebGPU adapter has its own environment-rotation path; do not assume the same coupling without checking it.
-
-WebGL (`js/view/photo1.js`) builds the BVH asynchronously in a cancellable worker, uses stable noise, default 6 bounces / 10 transmissive bounces and observes imported render targets. Its meter-UV compatibility path clones geometry and aliases UV1 temporarily; original UV0 is not destroyed. Mixed UV-channel materials remain a visual-check case. The library texture-array default is 1024×1024 per layer; do not assume original 4K images imply 4K tracer sampling.
-
-WebGPU (`full-photo.js`) uses the asynchronous `setScene` API and builds missing geometry BVHs in workers. The adapter aborts the pinned tracer's pending build before disposal and ignores results from stale activations. It retains the full canvas resolution. Raising the general bounce limit from 6 to **12** resolved the abrupt darkening behind overlapping glass in the user's December 5 scene. The separate alpha-pass limit is **10**. The user selected clear-glass roughness **0.01** and `filterGlossyFactor = 0.35` after comparing local renders. Adaptive frame budgeting is off with the viewer's r187 renderer, which does not enable GPU timestamp tracking. Vite warns about the optional r188 `GPUTimer` export on r187. The tracer checks for it and uses its r187 code path when the export is absent. Imported target parity, in-app OIDN, large-scene memory and long-run stability remain open.
-
-Upstream 0.0.31 fixes UV1 texture sampling, opaque texture alpha handling, shared-index and multi-material geometry cases, and Firefox shader compilation. The release requires BVH 0.10.1. See the [tagged release](https://github.com/gkjohnson/three-gpu-pathtracer/releases/tag/v0.0.31).
+`js/view/photo1.js` builds missing geometry BVHs in workers via asynchronous `setScene`. It aborts pending builds before disposal and ignores results from stale activations. It renders at the full canvas resolution. Default limits are **12 general bounces** and **10 transparent passes**. An opened render package supplies the tracer's sample cap and general bounce limit. Its separate Cycles transmissive-bounce target remains in the package. Clear-glass roughness is **0.01** and `filterGlossyFactor` is **0.35**. The viewer keeps fixed frame budgets on r188 and uses the tracer's native UV1 support.
 
 The kernel picker remembers the last explicit choice in local storage. With a fresh profile, Safari uses Megakernel and other browsers use Wavefront. A switch during tracing restarts accumulation in place and retains the model, camera and viewer edits. The December 4 WebKit wavefront stall could not be reproduced in subsequent WebKit and native Safari 27.2 runs.
 
@@ -106,7 +97,7 @@ December 5 performance checks used Three.js r187 and WebGPU tracer 0.0.30 on an 
 
 The native kernel comparison was short and used one model. Keep Safari's megakernel default pending repeatable foreground results across representative scenes. If the wavefront stall returns, capture page visibility, the tracer stage, pipeline completion and GPU/sample readback separately.
 
-The former WebGL debug SAVE IMAGE control is unavailable in the WebGPU-only debug view. `.dvrender` export captures a new scene for another render, not continuation of the accumulated image.
+A `.dvrender` export captures a fresh scene for the companion renderer.
 
 ## Glass, workarounds and their limits
 
@@ -115,9 +106,7 @@ The WebGPU path tracer uses roughness **0.01** for clear-glass materials marked 
 | Mechanism | Scope, reason and reconsideration |
 | --- | --- |
 | Physical thin glass | Keep transmission/IOR distinct from alpha coverage. Recognizable legacy alpha glass may be upgraded safely; cutout/texture transparency must not become glass indiscriminately. |
-| WebGL clearcoat compatibility patch | `photo-clearcoat.js` substitutes a stable cosine-based GGX/Smith evaluation for the pinned tracer's acos/tan form. Preserves lacquer instead of deleting it; native Safari previously rendered affected surfaces black. Revalidate patch applicability and GPU appearance on dependency upgrades. |
 | ARCH GLASS | Debug WebGPU tracer only, default OFF, no persistence. Entirely marked physical clear-glass meshes temporarily bypass shadow rays. After the async scene build, the adapter captures the flags in a synchronous transform update and immediately restores them. This is a lighting approximation without refractive/tinted shadow transport. |
-| GLASS LIGHT | Dormant/hidden WebGL experiment; `GLASS_LIGHT_EXPERIMENT_ENABLED` is false. Emissive marked windows brightened interiors but could glow white in frame and converge noisily. Not a selected production solution. |
 | WINDOW LIGHTS | Optional, default off; explicit exporter emitter metadata creates approximate area lights. No claim that these reproduce Archicad's photometric lighting. |
 | HDR clear color | The tracer uses the page's neutral background. The WebGPU preview uses a separate HDR-scaled backdrop. Upstream fixed dark background quantization. HDR backdrop parity remains unmeasured. |
 
@@ -125,6 +114,6 @@ The WebGPU path tracer uses roughness **0.01** for clear-glass materials marked 
 
 ## Verification and release discipline
 
-Use the shared demos plus a textured/lacquered model, clear-glass interior, mixed alpha cutouts, curved meter-UV surface and fixed-size orthographic package. Check normal WebGL and debug WebGPU separately, and real Safari where relevant. Include Workbench sphere, pause/resume, controls after load, live kernel switching, device recovery, shadow toggle/mode transitions and fixed/Retina image framing.
+Use the shared demos plus a textured/lacquered model, clear-glass interior, mixed alpha cutouts, curved meter-UV surface and fixed-size orthographic package. Check the normal and debug views separately, and real Safari where relevant. Include Workbench sphere, pause/resume, controls after load, live kernel switching, device recovery, shadow toggle/mode transitions and fixed/Retina image framing.
 
-Historical WebKit GPU/image checks and current test scope are in [STATUS](STATUS.md). Browser-render comparisons, installed native-app compatibility and long-running memory tests are distinct from a successful build or unit suite. Upstream adoption must preserve the existing WebGL path even if a future package removes its WebGL tracer; see [roadmap](ROADMAP.md).
+Historical WebKit GPU/image checks and current test scope are in [STATUS](STATUS.md). Browser-render comparisons, installed native-app compatibility and long-running memory tests are distinct from a successful build or unit suite. See the [roadmap](ROADMAP.md) for further rendering work.

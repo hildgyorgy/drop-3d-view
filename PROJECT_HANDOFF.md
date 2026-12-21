@@ -18,7 +18,7 @@ A korábbi, kronologikus átadó tartalma témánként került rendezésre
 | --- | --- |
 | Használat, helyi futtatás, build és tesztek | [README](README.md) |
 | Modulok, állapot, életciklus, két backend | [ARCHITECTURE](docs/ARCHITECTURE.md) |
-| WebGL/WebGPU, path tracing, üveg, tuning és workaroundok | [RENDERING](docs/RENDERING.md) |
+| WebGPU, path tracing, üveg és tuning | [RENDERING](docs/RENDERING.md) |
 | GLB, Archicad-metaadatok, .dvrender és natív interfész | [IMPORT_EXPORT](docs/IMPORT_EXPORT.md) |
 | Vizuális és interakciós szándék | [DESIGN](docs/DESIGN.md) |
 | Aktuális korlátok, ellenőrzések, következő lépés | [STATUS](docs/STATUS.md) |

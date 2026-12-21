@@ -2,35 +2,30 @@ import { build } from "vite";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { projectRoot } from "./dependency-aliases.js";
 
+const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 const labRoot = path.dirname(fileURLToPath(import.meta.url));
 const publish = process.argv.includes("--public");
 const output = publish ? projectRoot : path.join(labRoot, "dist-unified");
 const entry = path.join(projectRoot, "js/main.js");
 
-for (const [backend, config] of [
-  ["webgpu", "vite.config.js"],
-  ["webgl", "vite-webgl.config.js"]
-]) {
-  await build({
-    configFile: path.join(labRoot, config),
-    base: "./",
-    build: {
-      outDir: path.join(output, "renderers", backend),
-      emptyOutDir: true,
-      rollupOptions: {
-        input: entry,
-        preserveEntrySignatures: "strict",
-        output: {
-          entryFileNames: "main.js",
-          chunkFileNames: "assets/[name]-[hash].js",
-          assetFileNames: "assets/[name]-[hash][extname]"
-        }
+await build({
+  configFile: path.join(labRoot, "vite.config.js"),
+  base: "./",
+  build: {
+    outDir: path.join(output, "renderers", "webgpu"),
+    emptyOutDir: true,
+    rollupOptions: {
+      input: entry,
+      preserveEntrySignatures: "strict",
+      output: {
+        entryFileNames: "main.js",
+        chunkFileNames: "assets/[name]-[hash].js",
+        assetFileNames: "assets/[name]-[hash][extname]"
       }
     }
-  });
-}
+  }
+});
 
 if (publish) {
   console.log(`Updated public renderer packages: ${path.join(output, "renderers")}`);
@@ -44,7 +39,7 @@ for (const folder of ["css", "demo", "assets", "embed"]) {
   });
 }
 await mkdir(path.join(output, "js/core"), { recursive: true });
-for (const file of ["renderer-bootstrap.js", "backend-choice.js", "backend-handoff.js", "embed-bridge.js"]) {
+for (const file of ["renderer-bootstrap.js", "backend-handoff.js", "embed-bridge.js"]) {
   await cp(
     path.join(projectRoot, "js/core", file),
     path.join(output, "js/core", file)

@@ -17,22 +17,19 @@
 */
 
 import { State } from "./core/state.js";
-import { backendKind, scene, renderer, perspectiveCamera, preparePreviewEnvironment,
-  rebuildPreviewEnvironment } from "./core/scene.js";
+import { scene, renderer, perspectiveCamera, preparePreviewEnvironment } from "./core/scene.js";
 import { updateOrthoFrustum } from "./view/camera.js";
 import { updatePerformanceStats } from "./ui/performance.js?v=samples-label";
 import { updateAdaptiveContrast } from "./ui/adaptive-contrast.js?v=glass-light-test";
 import { bindNavigationCanvas, updateNavigation } from "./view/navigation.js";
 import { bindFocusCanvas } from "./view/focus.js";
-import { getPhoto1Stats, renderPhoto1, resizePhoto1, capturePhotoImage,
-  deactivatePhoto1 } from "./view/photo1.js";
+import { getPhoto1Stats, renderPhoto1, resizePhoto1 } from "./view/photo1.js";
 import { openFile } from "./model/load.js";
 import { isRenderPackageFile, resolveComparisonModelUrl } from "./model/file-format.js";
 import { captureCurrentViewSession, restoreCurrentViewSession } from "./core/session-runtime.js";
 import { assertValidViewSession } from "./core/view-session.js";
 import { restoreBackendHandoff } from "./core/backend-restore.js";
 import { getSafeViewportSize } from "./view/viewport-size.js";
-import { resizeSectionRenderer } from "./section/section-resize.js";
 import { readEmbedConfiguration } from "./core/embed-bridge.js";
 import { shouldLoadMaterialWorkbench, getMaterialWorkbenchAccess } from "./model/material-workbench-policy.js";
 import { encodeRenderSnapshot, decodeRenderSnapshot, assertRenderSnapshotView } from "./core/render-snapshot.js";
@@ -46,7 +43,6 @@ import { bindFilePanel } from "./ui/file-panel.js";
 import { bindRenderBridgeControls } from "./ui/render-bridge.js";
 import { captureRenderEnvironment, environmentIdentity, getPackagedEnvironment,
   validateRenderEnvironment } from "./core/environment-source.js";
-import { invalidateSunShadow } from "./view/ground-sun.js";
 
 // mellékhatás-importok: ezek a modulok maguktól
 // feliratkoznak a saját gombjaikra/eseményeikre
@@ -75,7 +71,6 @@ function resizeViewport() {
   updateOrthoFrustum();
 
   renderer.setSize(width, height);
-  resizeSectionRenderer(width, height);
   resizePhoto1();
 }
 
@@ -85,10 +80,8 @@ const viewportObserver = globalThis.ResizeObserver
   : null;
 viewportObserver?.observe(document.documentElement);
 
-let gpuContextRecovering = false;
 
 function animate(time) {
-  if (gpuContextRecovering) return;
   updateNavigation(time);
 
   // OrbitControls damping changes the camera for several frames after the
@@ -112,36 +105,7 @@ function bindGpuRecovery() {
   window.addEventListener("dropview:gpu-recovered", () => {
     setStatus(`${State.currentFileName || "MODEL"} · GPU RECOVERED`);
   });
-  if (backendKind !== "webgl") return;
 
-  renderer.domElement.addEventListener("webglcontextlost", event => {
-    event.preventDefault();
-    if (gpuContextRecovering) return;
-    gpuContextRecovering = true;
-    deactivatePhoto1({ restoreStatus: false });
-    setStatus("GPU CONTEXT LOST · WAITING FOR RESTORE…");
-    window.dispatchEvent(new CustomEvent("dropview:gpu-context-lost"));
-  });
-  renderer.domElement.addEventListener("webglcontextrestored", () => {
-    if (!gpuContextRecovering) return;
-    void (async () => {
-      setStatus("GPU CONTEXT RESTORED · REBUILDING LIGHTING…");
-      try {
-        await rebuildPreviewEnvironment();
-        invalidateSunShadow();
-        resizeViewport();
-        gpuContextRecovering = false;
-        renderer.render(scene, State.camera);
-        setStatus(`${State.currentFileName || "MODEL"} · GPU CONTEXT RESTORED`);
-        window.dispatchEvent(new CustomEvent("dropview:gpu-context-restored"));
-      } catch (error) {
-        console.error("WebGL context resources could not be restored", error);
-        window.dispatchEvent(new CustomEvent("dropview:gpu-device-lost", {
-          detail: { api: "WebGL", scope: "viewer", message: error.message }
-        }));
-      }
-    })();
-  });
 }
 
 window.addEventListener("dragover", event => {
@@ -249,16 +213,8 @@ function bindRenderSnapshotControls() {
     exporting = true;
     update();
     try {
-      const photo = getPhoto1Stats();
-      let thumbnail;
-      if (backendKind === "webgl" && photo && !photo.preparing && photo.samples >= 1) {
-        // Repaint an existing (possibly paused) path-traced image without
-        // adding samples or encoding a full-resolution PNG just for a thumbnail.
-        thumbnail = await capturePhotoImage(captureRenderThumbnail);
-      } else {
-        await renderer.render(scene, State.camera);
-        thumbnail = captureRenderThumbnail(renderer.domElement);
-      }
+      renderer.render(scene, State.camera);
+      const thumbnail = captureRenderThumbnail(renderer.domElement);
       const viewSession = captureCurrentViewSession();
       assertRenderSnapshotView(viewSession);
       const renderSize = {
@@ -325,17 +281,11 @@ async function restoreRenderSnapshot(packageFile) {
 }
 
 async function boot() {
-  if (backendKind === "webgpu") {
-    if (!navigator.gpu) throw new Error("This browser does not support WebGPU.");
-    const message = document.querySelector("#startMessageText");
-    const originalMessage = message?.textContent;
-    if (message) message.textContent = "INITIALIZING WEBGPU…";
-    await renderer.init();
-    if (renderer.backend?.isWebGLBackend) {
-      throw new Error("The WebGPU backend is unavailable in this browser.");
-    }
-    if (message) message.textContent = originalMessage;
-  }
+  const message = document.querySelector("#startMessageText");
+  const originalMessage = message?.textContent;
+  if (message) message.textContent = "INITIALIZING WEBGPU…";
+  await renderer.init();
+  if (message) message.textContent = originalMessage;
 
   bindNavigationCanvas(renderer.domElement);
   bindFocusCanvas(renderer.domElement);
@@ -408,7 +358,7 @@ export async function openBackendHandoff(file, { viewSession, workbench, sourceK
     restoreView: restoreCurrentViewSession,
     onError(stage, error) {
       if (stage === "workbench")
-        console.warn("Material edits could not be restored after renderer switching", error);
+        console.warn("Material edits could not be restored during GPU recovery", error);
       else
         console.warn("Saved view could not be restored; using the fitted view", error);
     }
@@ -416,10 +366,3 @@ export async function openBackendHandoff(file, { viewSession, workbench, sourceK
 }
 
 export const bootPromise = boot();
-bootPromise.catch(error => {
-  console.error(`${backendKind.toUpperCase()} viewer could not start`, error);
-  const message = document.querySelector("#startMessageText");
-  if (message)
-    message.textContent = `${backendKind.toUpperCase()} COULD NOT START: ${error.message}`;
-  document.querySelector("#startMessage")?.classList.add("error");
-});

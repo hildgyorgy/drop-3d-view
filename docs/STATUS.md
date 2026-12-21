@@ -1,10 +1,10 @@
 # Current project status
 
-**Reviewed: 2026-12-13.** Application **2.0.0**. The local debug WebGPU build includes tracer **0.0.31** and BVH **0.10.1**. Live GitHub Pages deployment was not checked.
+**Reviewed: 2026-12-21.** Application **2.0.0**. The local viewer uses WebGPU with Three.js **r188**, tracer **0.0.31** and BVH **0.10.1**. Publication and installed browser coverage are separate from the local build.
 
 ## Implemented and established
 
-- Public WebGL viewer: GLB open/drop, common demos, display styles, orbit/fly, perspective/parallel/orthogonal cameras, fit/point-centering, groups and sectioning.
+- WebGPU viewer: GLB open/drop, common demos, display styles, orbit/fly, perspective/parallel/orthogonal cameras, fit/point-centering, groups and sectioning.
 - Standalone Workbench: applied material edits, clean glass conversion, source textures, dense editable map categories, DX normal conversion, separate/ARM AO, undo/reset and patched-copy GLB export. Demos are editable but cannot be saved; explicit owner policy can disable editing.
 - `.dvrender` flattened v1 export/open: current GLB, view/frame, targets, optional embedded HDRI and thumbnail. No old render station or sample accumulation transfer.
 - Extension/native companion client: automatic Safari/Chromium discovery, approval, chunked snapshots, frozen quality, safe retry, status/cancel/reveal. Render jobs execute in the companion project.
@@ -12,7 +12,7 @@
 
 ## Implemented but experimental / bounded
 
-- Workbench WATER previews one active connected planar patch in raster ORIGINAL. WebGL uses Water2 and debug WebGPU uses Water2Mesh, with gentler ripples that bend and vary in strength. UNDO and REMOVE WATER are reversible. The selected plane persists as GLB metadata in saved copies and `.dvrender` snapshots. Path tracing and Cycles use the underlying geometry and material.
+- Workbench WATER previews one active connected planar patch in raster ORIGINAL. The preview uses r188 Water2Mesh with gentle, varying ripples. UNDO and REMOVE WATER are reversible. The selected plane persists as GLB metadata in saved copies and `.dvrender` snapshots. Path tracing and Cycles use the underlying geometry and material.
 
 - Workbench GRASS previews every mesh sharing the selected GLB material in raster ORIGINAL. It adds procedural colour and blades with adjustable density (0×–10×, default 1×), width and height. It is reversible and session-only.
 
@@ -20,20 +20,22 @@
 
 - WebGPU raster preview: live **GLASS BLUR** slider in debug WEBGPU TUNING, 0–1, default **0.25**; SAVE/COPY JSON/RESET supported. Material/export data and path tracing unchanged.
 
-- The normal view uses WebGL. The WebGPU-only debug view uses Three.js r187, tracer 0.0.31 and BVH 0.10.1, with a persistent Wavefront/Megakernel choice in the info panel.
+- Debug WEBGPU TUNING includes **TRANSMITTED GLASS SHADOWS** for raster ORIGINAL. It starts off on each page load and compares the existing preview with a tint and transmission approximation using the r188 shadow map. Path-traced ARCH GLASS remains a separate experiment.
+
+- Both URLs use the same WebGPU bundle. Debug keeps a persistent Wavefront/Megakernel choice, tuning and ARCH GLASS. The normal view uses built-in defaults.
 - Desktop Safari defaults to the 500,000-budget Megakernel and offers Wavefront at 750,000. Foreground native Safari 27.2 ran both kernels on one demo. Sustained performance and repeatability across scenes remain open. See [measurements](RENDERING.md#in-app-path-tracing).
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
-- ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF; GLASS LIGHT dormant/hidden.
-- TAPE MEASURE: one 3D segment, no snapping, source-scale dependent, not exported/persisted across model/backend changes. Real mobile interaction needs further checking.
+- ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF.
+- TAPE MEASURE: one 3D segment, no snapping, source-scale dependent, not exported/persisted across model changes or GPU recovery. Real mobile interaction needs further checking.
 - Website embed: same-origin host model → origin-checked viewer iframe, inline/fullscreen pilot; no hosted-model sharing service.
 
 ## Known limitations and open questions
 
 1. **Physical glass:** WebGPU tracer 0.0.31 still uses opacity to attenuate ordinary shadow rays. Full transmission/IOR shadow transport remains open and ARCH GLASS is an approximation. Preserve authored physical glass.
-2. **WebGPU adapter parity:** asynchronous BVH workers are available. The WebGPU tracer uses fixed limits of 12 general bounces and 10 alpha passes and lacks WebGL imported-target parity and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
+2. **Render targets:** the in-app tracer uses an imported sample cap and general bounce target. The separate transmissive bounce target applies to the Cycles job, and the viewer has no in-app OIDN. See [rendering](RENDERING.md).
 3. **Memory/stability:** large-model/long-run memory behavior is not resolved by upstream release notes. A prior parallel GPU run produced Metal `Impacting Interactivity` device loss; recovery worked, but long-run stability is not certified.
 4. **Safari visuals:** targeted checks have passed, but a full representative LACQUERED/glass/PMREM/sphere/UV/fixed-Retina-frame parity matrix remains uncompleted. Distinguish real Safari from Playwright WebKit.
-5. **Texture mapping:** box projection can seam on curves; occupied UV1 and shared geometry needing incompatible meter UVs are refused. Mixed-channel WebGL tracing merits visual tests. Anti-tiling and explicit texture-memory policy are deferred.
+5. **Texture mapping:** box projection can seam on curves; occupied UV1 and shared geometry needing incompatible meter UVs are refused. Mixed-channel tracing merits broader visual tests. Anti-tiling and explicit texture-memory policy are deferred.
 6. **Compatibility:** current package decoder requires producer identity and rejects old dual-model/edit-history layouts. Missing thumbnail/HDRI/frustum fields have specific fallbacks; do not promise arbitrary legacy-v1 compatibility.
 7. **Native distribution/support:** companion source docs describe macOS releases and a Windows prototype; installed builds, signing, supported Blender versions and store distribution are not audited here. Older handoff claims that all of this is future work were stale.
 8. **Separate website:** support-page coverage of newer workflows was not checked or changed in `app-support`.
@@ -42,6 +44,8 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-21, transmitted glass shadows in r188** | Local production build, 160 logic checks and 11 WebKit smoke checks with a real adapter. An opaque mullion behind the tinted pane kept its floor shadow while nearby direct light picked up the pane's color. Turning the switch off restored the original output. The effect applies only in ORIGINAL. |
+| **2026-12-21, r188 WebGPU migration** | Local production build, 160 logic checks and 10 WebKit smoke checks with a real adapter. Covered startup failure without WebGPU, raster water and grass, Workbench glass and maps, both tracer kernels, BVH cancellation, recovery handoff and scene package framing. Native Safari, mobile and long-running stability remain open. |
 | **2026-12-13, WebGPU tracer 0.0.31 and BVH 0.10.1** | Rebuilt both public packages locally. Generated WebGL files were byte-identical. All 169 unit checks and 13 WebKit smoke checks passed with a required WebGPU adapter, including both kernels accumulating, live switching, BVH worker cancellation and the viewer's recovery flow. A Workbench UV1 checker texture on DEMO 2 was visible in the raster reference and in both traced images. Native Safari, Firefox and long-run stability were not checked. |
 | **2026-12-06, Workbench WATER and GRASS** | User accepted the final water appearance and grass controls. Both renderer packages rebuilt, with 169 unit checks and six focused WebKit smoke checks passing with a required WebGPU adapter. Checked pool animation during orbit, vertical water save/reopen/removal and shared-material grass at 10×. Inspected lawn captures and compared before/after pool renders on WebGL and WebGPU. Large-lawn frame rate, larger pools, native Safari and mobile remain unverified by these checks. |
 | **2026-12-05, WebGPU glass** | The user verified that 12 bounces removed abrupt darkening and selected 0.01 roughness with 0.35 glossy filtering for clear glass. The final local build passed 161 unit checks and the WebKit kernel-switch smoke check with a required WebGPU adapter. Visual confirmation applies to the tested scene. |
@@ -58,6 +62,6 @@ Mobile, full visual parity, long-run stability and deployment remain unverified 
 
 1. Read [AGENTS.md](../AGENTS.md), this page and only the relevant topic docs.
 2. Inspect Git status and actual source, and preserve unrelated changes. Check HEAD against the dated status above.
-3. Keep both kernels selectable in the WebGPU-only debug view, with Safari's Megakernel default. The user's December 5 follow-up reached 151 displayed samples with ARCH GLASS on in 86 seconds (Megakernel) and 96 seconds (Wavefront); actual render-buffer dimensions and hardware were not independently captured for that run. Wait for stable Three.js r188, evaluate it, then decide on public WebGPU integration as agreed in [ROADMAP](ROADMAP.md). No public promotion is authorized for the current stage.
+3. Check native Safari, Chromium and mobile compatibility for the r188 viewer. Then evaluate the Sunlit Hall lighting features separately, as described in [ROADMAP](ROADMAP.md).
 4. For renderer work, use the verification matrix in [RENDERING](RENDERING.md). For interchange, start with [IMPORT_EXPORT](IMPORT_EXPORT.md) and its source validators.
 5. Close a significant task by updating the affected topic/status/decision documents. Keep `PROJECT_HANDOFF.md` a short index, not another growing journal.

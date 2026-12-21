@@ -12,15 +12,13 @@ The system has three separately maintained products:
 2. **[Archicad GLB Exporter](https://github.com/hildgyorgy/archicad-glb-exporter):** standard GLB plus optional Drop & View metadata.
 3. **[Drop & View Render](https://github.com/hildgyorgy/drop-view-render):** native queue/UI and Blender/Cycles adapter. Its implementation and release/platform support belong to that repository.
 
-## One UI, two module graphs
+## One WebGPU application
 
-`index.html` and root CSS are shared. `js/core/renderer-bootstrap.js` chooses a generated `renderers/webgl/main.js` or `renderers/webgpu/main.js` graph and manages backend restart/recovery. [Rendering](RENDERING.md) documents the selection policy.
+`index.html` and root CSS serve both views. `js/core/renderer-bootstrap.js` starts the generated `renderers/webgpu/main.js` bundle and manages device-loss recovery. `?rendererDebug=1` enables experimental controls in the same application.
 
-`js/` is the shared application and WebGL implementation. `webgpu-lab/vite.config.js` replaces selected relative imports with `full-*.js` WebGPU adapters at build time: scene, materials, lighting, view modes, path tracer, section rendering, contrast sampling and Workbench preview. This is not a second public application. Both backends use `demo/demo_house.glb` and `demo/demo_house_2.glb`.
+`js/core/webgpu-renderer.js` creates the main and material-preview renderers using Three.js's `Renderer`, `WebGPUBackend` and `StandardNodeLibrary`. Both require WebGPU. The two demo GLBs and default HDRI are shared static assets.
 
-`webgpu-lab/dependency-aliases.js` keeps the Three.js pin shared and resolves tracer and BVH imports per graph, including the worker entry. WebGL keeps the legacy tracer that upstream removed from 0.0.29 onward.
-
-`webgpu-lab/build-unified.mjs` builds both graphs. `--public` updates only the tracked `renderers/` packages; without it, `dist-unified/` receives a standalone local preview plus root UI/assets. Root HTML/CSS and runtime modules loaded outside these bundles also remain part of the deployed app. Generated bundles are committed assets, not source to edit manually.
+`webgpu-lab/vite.config.js` resolves the renderer's dependencies and applies the raster transmission and water shader adjustments. `build-unified.mjs --public` updates the tracked WebGPU bundle. Without the flag, `dist-unified/` receives a standalone local preview plus root UI and assets.
 
 ## Runtime map
 
@@ -31,7 +29,7 @@ The system has three separately maintained products:
 | Scene/controls | `js/core/scene.js`, `controls.js`; WebGPU scene adapter owns its renderer and lights |
 | Model lifecycle | `js/model/load.js`, `model-replacement.js`, `model-resource-disposal.js`: parse, stage, commit, retain old model on failure, dispose owned resources |
 | Cameras | `js/view/camera.js`, `navigation.js`, `focus.js`, `show-all.js`: PERSP/AXON/ORTHO, orbit/fly, fit/centering |
-| Views/lighting | `js/view/view-modes.js`, `ground-sun.js`, `webgl-environment.js`, `window-lights.js` and corresponding adapters |
+| Views/lighting | `js/view/view-modes.js`, `ground-sun.js`, `window-lights.js` and `js/core/scene.js` |
 | Environment | `js/core/environment-source.js`, `environment-texture.js`: active default/packaged HDRI, shared decoded data, ownership and sunlight direction |
 | Sectioning | `js/section/`: intersections, component topology, planar contours, hole hierarchy, triangulation, fill and edges |
 | Material editing | Lazy `js/ui/material-workbench.js`, source-map/operation/resource helpers, sphere preview; `js/model/glb-material-patch.js` writes edited copies |
@@ -50,7 +48,7 @@ Workbench APPLY creates replacement materials and, where needed, separate meter 
 ## State and recovery
 
 - `State` holds live GPU/application objects; `captureViewSession` produces a small validated, renderer-independent snapshot.
-- WebGPU device recovery reloads with a one-shot IndexedDB handoff containing model bytes, view state, applied Workbench edits, source kind and active environment. WebGL context recovery rebuilds rendering state; repeated recovery has explicit safeguards.
+- WebGPU device recovery reloads with a one-shot IndexedDB handoff containing model bytes, view state, applied Workbench edits, source kind and active environment. Repeated device-loss recovery has explicit safeguards.
 - The debug kernel picker restarts the tracer in the current WebGPU scene without reloading the document or using the handoff.
 - Path-tracer samples, GPU resources and TAPE MEASURE endpoints are not portable session state.
 - A `.dvrender` is a flattened scene exchange file, distinct from the internal backend handoff. See [import/export](IMPORT_EXPORT.md).

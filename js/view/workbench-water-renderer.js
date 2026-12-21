@@ -1,27 +1,14 @@
-import { Water } from "three/addons/objects/Water2.js";
-import { Matrix3, Matrix4 } from "three";
+import { WaterMesh } from "three/addons/objects/Water2Mesh.js";
 
 export function createWaterMesh(geometry, options) {
-  const { fragmentShader, uniforms, ...shader } = Water.WaterShader;
-  const fresnel = "dot( toEye, normal )";
-  if (fragmentShader.split(fresnel).length !== 2)
-    throw new Error("Water2 Fresnel shader is incompatible with the plane adapter.");
-  const rotation = new Matrix4().makeRotationFromQuaternion(options.planeRotation);
-  const mesh = new Water(geometry, {
-    ...options, textureWidth: 512, textureHeight: 512,
-    shader: {
-      ...shader,
-      uniforms: { ...uniforms, waterPlaneRotation: { value: new Matrix3().setFromMatrix4(rotation) } },
-      fragmentShader: `uniform mat3 waterPlaneRotation;\n${fragmentShader.replace(fresnel,
-        "dot( toEye, waterPlaneRotation * vec3( normal.x, -normal.z, normal.y ) )")}`
-    }
-  });
+  const mesh = new WaterMesh(geometry, options);
+  // Like the upstream pool demo, capture viewport color after the other
+  // transparent draws regardless of camera position.
+  mesh.renderOrder = Infinity;
   return {
     mesh,
     dispose() {
-      const { tReflectionMap, tRefractionMap } = mesh.material.uniforms;
-      tReflectionMap.value.renderTarget.dispose();
-      tRefractionMap.value.renderTarget.dispose();
+      mesh.material.colorNode._reflectionSampler.dispose();
       mesh.material.dispose();
     }
   };

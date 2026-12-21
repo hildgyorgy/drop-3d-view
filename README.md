@@ -17,7 +17,7 @@ Open a GLB, explore and materialize it, compose a view, and share the file with 
 
 GLB is the only supported model format. Export from the separate [Archicad GLB Exporter](https://github.com/hildgyorgy/archicad-glb-exporter), or convert another application's model to a self-contained GLB. The viewer also opens its own `.dvrender` scene packages. A valid exported initial view is used on opening; other models receive an automatic fit.
 
-Use a modern JavaScript/WebGL-capable browser. Large models need appropriate memory/GPU capacity. **The normal view uses WebGL.** `?rendererDebug=1` requires WebGPU. Its info panel lets you switch the path tracer between Wavefront and Megakernel and remembers the selection.
+Use a browser and device with **WebGPU** support. Large models need appropriate memory and GPU capacity. The normal view uses the built-in settings. `?rendererDebug=1` exposes live tuning and remembers the selected Wavefront or Megakernel path tracer.
 
 ## Views and controls
 
@@ -26,7 +26,7 @@ Use a modern JavaScript/WebGL-capable browser. Large models need appropriate mem
 - **ORBIT / FLY**: fly with WASD/arrows, E/Q for height and Shift for speed; drag-look is available when pointer lock is unavailable.
 - **CONTROLS** contains sun, shadow, glass and camera settings; WIRE disables incompatible lighting controls.
 - **GROUPS** changes exported top-level visibility. **SECTION** inspects interiors with an axis-aligned cut.
-- **PATH TRACER** refines ORIGINAL progressively. Compose first: camera navigation is locked while it runs. The WebGL and debug WebGPU adapters are distinct; neither transfers accumulated samples to the companion.
+- **PATH TRACER** refines ORIGINAL progressively. Compose first: camera navigation is locked while it runs. Accumulated samples stay in the browser viewer.
 - **i → TAPE MEASURE** provides one experimental 3D distance segment. Drag its endpoints onto visible model surfaces; metre accuracy depends on model scale. It has no snapping or export/persistent history.
 
 The three corner menus start closed; model-area clicks or Escape close them. Tool panels are nonmodal and close with X or Escape while focused. Adaptive non-red labels change contrast against the model; this is a visual aid, not an accessibility guarantee.
@@ -98,9 +98,9 @@ pnpm --dir webgpu-lab install --frozen-lockfile
 python3 -m http.server 8000
 ```
 
-Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?rendererDebug=1`. A `file://` page is insufficient. The tracked `renderers/` packages already serve both backends; do not hand-edit them.
+Open `http://127.0.0.1:8000/` or `http://127.0.0.1:8000/?rendererDebug=1`. A `file://` page is insufficient. The tracked `renderers/webgpu/` package serves both views. Regenerate it from source after changes.
 
-After runtime-source changes, rebuild before testing the public bundles:
+After runtime-source changes, rebuild before testing the public bundle:
 
 ```sh
 pnpm --dir webgpu-lab build:public
@@ -112,7 +112,7 @@ git diff --check
 
 `pnpm --dir webgpu-lab build:unified` creates an ignored standalone preview under `webgpu-lab/dist-unified/`. CI runs unit and WebKit smoke checks on pull requests and main pushes; it does not rebuild or deploy the site. Include generated additions/deletions when committing runtime changes. Root HTML/CSS are deployed too. Documentation-only changes do not need a renderer build.
 
-The smoke suite covers model/material operations, scene packages and camera frame, context/device recovery, worker BVH/progressive samples and WebGPU kernel switching when an adapter exists. Set `DVR_REQUIRE_WEBGPU=1` to require one for the relevant check. Visual parity, real Safari and long-run memory are separate checks. `format:check` exists; avoid unrelated blanket formatting.
+The smoke suite covers model/material operations, scene packages and camera frame, device recovery, worker BVH/progressive samples and WebGPU kernel switching when an adapter exists. Set `DVR_REQUIRE_WEBGPU=1` to require one for the relevant check. Visual parity, real Safari and long-run memory are separate checks. `format:check` exists; avoid unrelated blanket formatting.
 
 ## Project documentation
 

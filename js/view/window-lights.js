@@ -8,7 +8,8 @@
 */
 
 import * as THREE from "three";
-import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
+import { RectAreaLightNode } from "three/webgpu";
+import { RectAreaLightTexturesLib } from "three/addons/lights/RectAreaLightTexturesLib.js";
 import { scene } from "../core/scene.js";
 import { windowLightsToggle, windowLightsIntensity } from "../core/dom.js";
 import { updatePhoto1Lights } from "./photo1.js";
@@ -47,7 +48,7 @@ export function configureWindowLights(emitters, modelTranslation) {
   clearWindowLights();
   if (!emitters?.length) return;
   if (!uniformsInitialized) {
-    RectAreaLightUniformsLib.init();
+    RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
     uniformsInitialized = true;
   }
 

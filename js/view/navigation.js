@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { State } from "../core/state.js";
-import { backendKind, renderer } from "../core/scene.js";
+import { renderer } from "../core/scene.js";
 import { createCanvasEventBinding } from "../core/canvas-binding.js";
 
 const modeButtons = document.querySelectorAll("[data-navigation-mode]");
@@ -116,18 +116,14 @@ function leaveFlyMode() {
 // Some WebGPU browsers reject pointer lock. Keep the same FLY movement and
 // use a left-button drag for looking around in that case.
 function enableDragFallback() {
-  if (backendKind !== "webgpu" || State.navigationMode !== "fly") return;
+  if (State.navigationMode !== "fly") return;
   dragFallback = true;
   if (flyButton)
     flyButton.title = "FLY: drag to look; WASD/arrows move, E/Q change height, Shift speeds up";
 }
 
 function requestFlyLock() {
-  const controls = ensurePointerControls();
-  if (backendKind === "webgl") {
-    controls.lock();
-    return;
-  }
+  ensurePointerControls();
   if (dragFallback) return;
   try {
     const canvas = navigationCanvas ?? renderer.domElement;

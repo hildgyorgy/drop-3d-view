@@ -5,6 +5,25 @@ import { readGlb } from "../js/model/glb-material-patch.js";
 
 const modelPath = fileURLToPath(new URL("../demo/demo_house_2.glb", import.meta.url));
 
+test("startup reports an unavailable WebGPU adapter on both URLs", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "gpu", {
+      value: { requestAdapter: async () => null }
+    });
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      if (type === "webgl" || type === "webgl2") document.documentElement.dataset.glContext = type;
+      return getContext.call(this, type, options);
+    };
+  });
+  for (const url of ["/", "/?rendererDebug=1"]) {
+    await page.goto(url);
+    await expect(page.locator("#startMessage")).toHaveClass(/error/);
+    await expect(page.locator("#startMessageText")).toHaveText(/could not start.*WebGPU/i);
+    await expect(page.locator("html")).not.toHaveAttribute("data-gl-context");
+  }
+});
+
 function poolFixture({ vertical = false } = {}) {
   const top = [[-3, 0, -2], [-3, 0, 2], [3, 0, 2], [3, 0, -2]];
   const bottom = top.map(([x, , z]) => [x, -0.6, z]);
@@ -39,6 +58,74 @@ function poolFixture({ vertical = false } = {}) {
     document.nodes.push({ children: [0, 1, 2], rotation: [0, 0, -Math.SQRT1_2, Math.SQRT1_2] });
     document.scenes[0].nodes = [3];
   }
+  return glbFixture("pool.glb", document, binary);
+}
+
+function glassShadowFixture() {
+  const box = [
+    [-1.05, 0, -0.35], [-0.65, 0, -0.35], [-0.65, 0, 0.35], [-1.05, 0, 0.35],
+    [-1.05, 2.2, -0.35], [-0.65, 2.2, -0.35], [-0.65, 2.2, 0.35], [-1.05, 2.2, 0.35]
+  ];
+  const faces = [[0, 1, 2, 3], [4, 7, 6, 5], [0, 4, 5, 1],
+    [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]];
+  const positions = new Float32Array([
+    -6, 0, -6, -6, 0, 6, 6, 0, 6, -6, 0, -6, 6, 0, 6, 6, 0, -6,
+    0, 0, -2, 0, 3, -2, 0, 3, 2, 0, 0, -2, 0, 3, 2, 0, 0, 2,
+    ...faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap(index => box[index]))
+  ]);
+  const document = {
+    asset: { version: "2.0" },
+    extensionsUsed: ["KHR_materials_transmission"],
+    scene: 0,
+    scenes: [{ nodes: [0, 1, 2], extras: { dropView: { sun: { directionToSun: [1, 0.65, 0] } } } }],
+    nodes: [{ mesh: 0 }, { mesh: 1 }, { mesh: 2 }],
+    meshes: [0, 1, 2].map(material => ({ primitives: [{ attributes: { POSITION: material }, material }] })),
+    materials: [
+      { pbrMetallicRoughness: { baseColorFactor: [0.6, 0.6, 0.6, 1], metallicFactor: 0 } },
+      { doubleSided: true, pbrMetallicRoughness: { baseColorFactor: [0.95, 0.08, 0.04, 1], metallicFactor: 0 },
+        extensions: { KHR_materials_transmission: { transmissionFactor: 0.7 } } },
+      { pbrMetallicRoughness: { baseColorFactor: [0.5, 0.5, 0.5, 1], metallicFactor: 0 } }
+    ],
+    buffers: [{ byteLength: positions.byteLength }],
+    bufferViews: [0, 72, 144].map((byteOffset, i) => ({ buffer: 0, byteOffset, byteLength: i < 2 ? 72 : 432 })),
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 6, type: "VEC3", min: [-6, 0, -6], max: [6, 0, 6] },
+      { bufferView: 1, componentType: 5126, count: 6, type: "VEC3", min: [0, 0, -2], max: [0, 3, 2] },
+      { bufferView: 2, componentType: 5126, count: 36, type: "VEC3", min: [-1.05, 0, -0.35], max: [-0.65, 2.2, 0.35] }
+    ]
+  };
+  return glbFixture("tinted-glass.glb", document, Buffer.from(positions.buffer));
+}
+
+function layeredGlassFixture() {
+  const panes = [
+    { min: [-3, -4, 0.6], max: [3, 4, 0.6], color: [0.65, 0.82, 1, 1] },
+    { min: [-5, -4, -0.5], max: [5, 0, -0.5], color: [0.85, 0.08, 0.55, 1] }
+  ];
+  const positions = new Float32Array(panes.flatMap(({ min, max }) => {
+    const bottomRight = [max[0], min[1], min[2]];
+    const topLeft = [min[0], max[1], max[2]];
+    return [...min, ...bottomRight, ...max, ...min, ...max, ...topLeft];
+  }));
+  const document = {
+    asset: { version: "2.0" },
+    extensionsUsed: ["KHR_materials_transmission"],
+    scene: 0,
+    scenes: [{ nodes: [0, 1] }],
+    nodes: panes.map((_, mesh) => ({ mesh })),
+    meshes: panes.map((_, material) => ({ primitives: [{ attributes: { POSITION: material }, material }] })),
+    materials: panes.map(({ color }) => ({
+      pbrMetallicRoughness: { baseColorFactor: color, metallicFactor: 0, roughnessFactor: 0.05 },
+      extensions: { KHR_materials_transmission: { transmissionFactor: 1 } }
+    })),
+    buffers: [{ byteLength: positions.byteLength }],
+    bufferViews: panes.map((_, index) => ({ buffer: 0, byteOffset: index * 72, byteLength: 72 })),
+    accessors: panes.map(({ min, max }, bufferView) => ({ bufferView, componentType: 5126, count: 6, type: "VEC3", min, max }))
+  };
+  return glbFixture("layered-glass.glb", document, Buffer.from(positions.buffer));
+}
+
+function glbFixture(name, document, binary) {
   const json = Buffer.from(JSON.stringify(document));
   const jsonLength = (json.length + 3) & ~3;
   const glb = Buffer.alloc(28 + jsonLength + binary.length, 32);
@@ -51,22 +138,126 @@ function poolFixture({ vertical = false } = {}) {
   glb.writeUInt32LE(binary.length, 20 + jsonLength);
   glb.writeUInt32LE(0x004e4942, 24 + jsonLength);
   binary.copy(glb, 28 + jsonLength);
-  return { name: "pool.glb", mimeType: "model/gltf-binary", buffer: glb };
+  return { name, mimeType: "model/gltf-binary", buffer: glb };
 }
 
-for (const backend of ["webgl", "webgpu"]) {
-  test(`Workbench previews and removes geometric grass in ${backend}`, async ({ page }, testInfo) => {
+test.describe("WebGPU adapter available", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/site.webmanifest");
+    const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
+    if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(adapter).toBe(true);
+    else test.skip(!adapter, "WebGPU adapter unavailable");
+  });
+
+  test("debug transmitted glass shadows preserve an opaque mullion shadow", async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
       if (message.type() === "error") errors.push(message.text());
     });
-    await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
-    if (backend === "webgpu") {
-      const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
-      if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(adapter).toBe(true);
-      else test.skip(!adapter, "WebGPU adapter unavailable");
+    await page.goto("/?rendererDebug=1");
+    await page.setInputFiles("#fileInput", glassShadowFixture());
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#orthoButton").click();
+    await page.locator('[data-view="top"]').click();
+    const tuningPanel = page.locator(".webgpu-tuning");
+    await tuningPanel.locator("summary").click();
+    const glassShadows = page.getByRole("checkbox", { name: "TRANSMITTED GLASS SHADOWS" });
+    await expect(glassShadows).not.toBeChecked();
+
+    async function pixels(path) {
+      const png = await page.screenshot({ clip: { x: 420, y: 295, width: 215, height: 210 }, path });
+      return page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(54, 53);
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        return Array.from(context.getImageData(0, 0, canvas.width, canvas.height).data);
+      }, png.toString("base64"));
     }
+
+    const redPixels = data => data.filter((red, i) =>
+      i % 4 === 0 && red - data[i + 1] > 20 && red - data[i + 2] > 20
+    ).length;
+
+    const off = await pixels(testInfo.outputPath("glass-shadows-off.png"));
+    expect(redPixels(off)).toBeLessThan(10);
+    const mullion = [];
+    // Sample the shadow interior so that downsampling its edge next to newly
+    // tinted pixels cannot be mistaken for a loss of opaque coverage.
+    for (let y = 1; y < 52; y++) {
+      for (let x = 1; x < 42; x++) {
+        const i = (y * 54 + x) * 4;
+        if ([i, i - 4, i + 4, i - 216, i + 216].every(index => off[index] > 35 && off[index] < 145))
+          mullion.push(i);
+      }
+    }
+    expect(mullion.length).toBeGreaterThan(30);
+
+    await glassShadows.check();
+    await expect.poll(async () => redPixels(await pixels())).toBeGreaterThan(100);
+    const on = await pixels(testInfo.outputPath("glass-shadows-on.png"));
+    const preserved = mullion.filter(i => [0, 1, 2].every(channel => Math.abs(off[i + channel] - on[i + channel]) < 8));
+    expect(preserved.length / mullion.length).toBeGreaterThan(0.9);
+    await page.locator('[data-mode="white"]').click();
+    await expect.poll(async () => redPixels(await pixels())).toBeLessThan(10);
+    await page.locator('[data-mode="original"]').click();
+    await expect.poll(async () => redPixels(await pixels())).toBeGreaterThan(100);
+    await glassShadows.uncheck();
+    await expect.poll(async () => redPixels(await pixels())).toBeLessThan(10);
+    expect(errors).toEqual([]);
+  });
+
+  test("debug layered glass shows a rear pane through the front pane", async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/?rendererDebug=1");
+    await page.setInputFiles("#fileInput", layeredGlassFixture());
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#orthoButton").click();
+    await expect(page.locator('[data-view="front"]')).toHaveAttribute("aria-pressed", "true");
+    await page.locator(".webgpu-tuning summary").click();
+    const layeredGlass = page.getByRole("checkbox", { name: "LAYERED GLASS" });
+    await expect(layeredGlass).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "TRANSMITTED GLASS SHADOWS" })).not.toBeChecked();
+
+    async function sample(path) {
+      const screenshot = await page.screenshot({ clip: { x: 620, y: 315, width: 40, height: 170 }, path });
+      return page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(2, 8);
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const upper = context.getImageData(0, 1, 1, 1).data;
+        const lower = context.getImageData(0, 6, 1, 1).data;
+        return [...upper, ...lower];
+      }, screenshot.toString("base64"));
+    }
+
+    const off = await sample(testInfo.outputPath("layered-glass-off.png"));
+    const difference = (a, b) => [0, 1, 2].reduce((sum, channel) => sum + Math.abs(a[channel] - b[channel]), 0);
+    expect(difference(off.slice(0, 3), off.slice(4, 7))).toBeLessThan(12);
+    await layeredGlass.check();
+    await expect.poll(async () => difference((await sample()).slice(4, 7), off.slice(4, 7))).toBeGreaterThan(35);
+    const on = await sample(testInfo.outputPath("layered-glass-on.png"));
+    expect(difference(on.slice(0, 3), off.slice(0, 3))).toBeLessThan(12);
+    await layeredGlass.uncheck();
+    await expect.poll(async () => difference((await sample()).slice(4, 7), off.slice(4, 7))).toBeLessThan(12);
+    expect(errors).toEqual([]);
+  });
+
+  test(`Workbench previews and removes geometric grass`, async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/");
     await page.setInputFiles("#fileInput", poolFixture());
     await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
     await page.locator("#aboutButton").click();
@@ -108,21 +299,14 @@ for (const backend of ["webgl", "webgpu"]) {
     await expect(page.locator("#workbenchGrassHeight")).toHaveValue("12");
     expect(errors).toEqual([]);
   });
-}
 
-for (const backend of ["webgl", "webgpu"]) {
-  test(`Workbench saves, restores and removes a vertical water face in ${backend}`, async ({ page }, testInfo) => {
+  test(`Workbench saves, restores and removes a vertical water face`, async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
       if (message.type() === "error") errors.push(message.text());
     });
-    await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
-    if (backend === "webgpu") {
-      const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
-      if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(adapter).toBe(true);
-      else test.skip(!adapter, "WebGPU adapter unavailable");
-    }
+    await page.goto("/");
     await page.setInputFiles("#fileInput", poolFixture({ vertical: true }));
     await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
     await page.locator("#aboutButton").click();
@@ -162,21 +346,14 @@ for (const backend of ["webgl", "webgpu"]) {
     expect((await save()).water).toBeUndefined();
     expect(errors).toEqual([]);
   });
-}
 
-for (const backend of ["webgl", "webgpu"]) {
-  test(`Workbench animates pool water in ${backend} and restores it on undo`, async ({ page }, testInfo) => {
+  test(`Workbench animates pool water and restores it on undo`, async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
       if (message.type() === "error") errors.push(message.text());
     });
-    await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
-    if (backend === "webgpu") {
-      const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
-      if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(adapter).toBe(true);
-      else test.skip(!adapter, "WebGPU adapter unavailable");
-    }
+    await page.goto("/");
     await page.setInputFiles("#fileInput", poolFixture());
     await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
     await page.locator("#aboutButton").click();
@@ -230,220 +407,203 @@ for (const backend of ["webgl", "webgpu"]) {
     await expect(page.getByText("WATER DEBUG", { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
-}
 
-test("Workbench classifies dropped maps, accepts manual roles and exports DX normals with ARM AO", async ({ page }) => {
-  const backend = process.env.DVR_TEST_RENDERER ?? "webgl";
-  const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
-  await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
-  await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-  await page.locator("#aboutButton").click();
-  await page.locator("#materialWorkbenchEntry").click();
-  await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
-  await expect(page.locator("#workbenchApply")).toBeEnabled();
-  await page.locator("#workbenchType").selectOption("surface");
-  if (await page.locator("#workbenchClearMaps").isEnabled())
-    await page.locator("#workbenchClearMaps").click();
-  const index = Number((await page.locator("#workbenchMaterial").textContent()).match(/#(\d+)/)[1]);
+  test("Workbench classifies dropped maps, accepts manual roles and exports DX normals with ARM AO", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#aboutButton").click();
+    await page.locator("#materialWorkbenchEntry").click();
+    await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
+    await expect(page.locator("#workbenchApply")).toBeEnabled();
+    await page.locator("#workbenchType").selectOption("surface");
+    if (await page.locator("#workbenchClearMaps").isEnabled())
+      await page.locator("#workbenchClearMaps").click();
+    const index = Number((await page.locator("#workbenchMaterial").textContent()).match(/#(\d+)/)[1]);
 
-  async function dropMaps(maps) {
-    await page.evaluate(async maps => {
-      const transfer = new DataTransfer();
-      for (const { name, pixel } of maps) {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 2;
-        const context = canvas.getContext("2d");
-        context.fillStyle = `rgb(${pixel.join(",")})`;
-        context.fillRect(0, 0, 2, 2);
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-        transfer.items.add(new File([blob], name, { type: "image/png" }));
-      }
-      document.querySelector(".workbench-file").dispatchEvent(new DragEvent("drop", {
-        bubbles: true, cancelable: true, dataTransfer: transfer
-      }));
-    }, maps);
-    await expect(page.locator("#workbenchAddMaps")).toBeEnabled();
-  }
-
-  await dropMaps([
-    { name: "Bricks001_Color.png", pixel: [90, 60, 30] },
-    { name: "wood_nor_dx_1k.png", pixel: [128, 64, 250] },
-    { name: "wood_arm_1k.png", pixel: [70, 180, 220] }
-  ]);
-  await expect(page.getByRole("combobox", { name: "Map type for Bricks001_Color.png", exact: true })).toHaveValue("color");
-  await expect(page.getByRole("combobox", { name: "Map type for wood_nor_dx_1k.png", exact: true })).toHaveValue("normalDx");
-  await expect(page.locator("#workbenchMaps .workbench-map-item")).toHaveCount(3);
-  await dropMaps([{ name: "my-favourite-wood.png", pixel: [100, 80, 40] }]);
-  await expect(page.locator("#workbenchMaps .workbench-map-item")).toHaveCount(4);
-  await page.getByRole("combobox", { name: "Map type for my-favourite-wood.png", exact: true }).selectOption("color");
-  // Reassignment preserves the displaced image for a deliberate new choice.
-  await expect(page.getByRole("combobox", { name: "Map type for Bricks001_Color.png", exact: true })).toHaveValue("");
-  await page.getByRole("combobox", { name: "Map type for Bricks001_Color.png", exact: true }).selectOption("roughness");
-  await expect(page.locator("#workbenchStatus")).toBeEmpty();
-  await page.locator("#workbenchApply").click();
-  await expect(page.locator("#workbenchApply")).toBeEnabled();
-  await expect(page.locator("#workbenchStatus")).toBeEmpty();
-  await page.locator("#materialWorkbench").evaluate(panel => { panel.scrollTop = 0; });
-  await page.locator("#materialWorkbench").screenshot({ path: `test-results/workbench-map-roles-${backend}.png` });
-
-  async function exportedPixels() {
-    await page.locator("#openAgain").click();
-    const download = page.waitForEvent("download");
-    await page.locator("#exportGlb").click();
-    const bytes = await readFile(await (await download).path());
-    const { json, binary } = readGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-    const material = json.materials[index];
-    const images = {};
-    for (const [kind, info] of Object.entries({
-      normal: material.normalTexture, ao: material.occlusionTexture,
-      packed: material.pbrMetallicRoughness.metallicRoughnessTexture
-    })) {
-      expect(info.texCoord).toBe(1);
-      const image = json.images[json.textures[info.index].source];
-      const view = json.bufferViews[image.bufferView];
-      images[kind] = [...binary.slice(view.byteOffset || 0, (view.byteOffset || 0) + view.byteLength)];
+    async function dropMaps(maps) {
+      await page.evaluate(async maps => {
+        const transfer = new DataTransfer();
+        for (const { name, pixel } of maps) {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 2;
+          const context = canvas.getContext("2d");
+          context.fillStyle = `rgb(${pixel.join(",")})`;
+          context.fillRect(0, 0, 2, 2);
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+          transfer.items.add(new File([blob], name, { type: "image/png" }));
+        }
+        document.querySelector(".workbench-file").dispatchEvent(new DragEvent("drop", {
+          bubbles: true, cancelable: true, dataTransfer: transfer
+        }));
+      }, maps);
+      await expect(page.locator("#workbenchAddMaps")).toBeEnabled();
     }
-    await page.locator("#filePanel [data-close]").click();
-    return page.evaluate(async images => {
-      const pixels = {};
-      for (const [kind, bytes] of Object.entries(images)) {
-        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 2;
-        const context = canvas.getContext("2d");
-        context.drawImage(bitmap, 0, 0);
-        pixels[kind] = [...context.getImageData(0, 0, 1, 1).data];
-        bitmap.close();
-      }
-      return pixels;
-    }, images);
-  }
-  const first = await exportedPixels();
-  expect(first.normal).toEqual([128, 191, 250, 255]);
-  expect(first.ao).toEqual([70, 70, 70, 255]);
-  expect(first.packed).toEqual([255, 180, 220, 255]);
-  // An individually added AO replaces derived ARM AO without losing other maps.
-  await dropMaps([{ name: "Bricks001_AmbientOcclusion.png", pixel: [110, 110, 110] }]);
-  await page.locator("#workbenchApply").click();
-  await expect(page.locator("#workbenchApply")).toBeEnabled();
-  const second = await exportedPixels();
-  expect(second.ao).toEqual([110, 110, 110, 255]);
-  expect(second.normal).toEqual([128, 191, 250, 255]);
-  expect(errors).toEqual([]);
-});
 
-test("Workbench converts a surface to clean physical glass and back, with export and undo", async ({ page }) => {
-  const backend = process.env.DVR_TEST_RENDERER ?? "webgl";
-  const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await page.goto(backend === "webgpu" ? "/?rendererDebug=1" : "/");
-  await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-  await page.locator("#aboutButton").click();
-  await page.locator("#materialWorkbenchEntry").click();
-  await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
-  await expect(page.locator("#workbenchApply")).toBeEnabled();
-  const materialIndex = Number((await page.locator("#workbenchMaterial").textContent()).match(/#(\d+)/)[1]);
-  let lastExportPath;
-  let glassPath;
-
-  async function applyType(type) {
-    await page.locator("#workbenchType").selectOption(type);
+    await dropMaps([
+      { name: "Bricks001_Color.png", pixel: [90, 60, 30] },
+      { name: "wood_nor_dx_1k.png", pixel: [128, 64, 250] },
+      { name: "wood_arm_1k.png", pixel: [70, 180, 220] }
+    ]);
+    await expect(page.getByRole("combobox", { name: "Map type for Bricks001_Color.png", exact: true })).toHaveValue("color");
+    await expect(page.getByRole("combobox", { name: "Map type for wood_nor_dx_1k.png", exact: true })).toHaveValue("normalDx");
+    await expect(page.locator("#workbenchMaps .workbench-map-item")).toHaveCount(3);
+    await dropMaps([{ name: "my-favourite-wood.png", pixel: [100, 80, 40] }]);
+    await expect(page.locator("#workbenchMaps .workbench-map-item")).toHaveCount(4);
+    await page.getByRole("combobox", { name: "Map type for my-favourite-wood.png", exact: true }).selectOption("color");
+    // Reassignment preserves the displaced image for a deliberate new choice.
+    await expect(page.getByRole("combobox", { name: "Map type for Bricks001_Color.png", exact: true })).toHaveValue("");
+    await page.getByRole("combobox", { name: "Map type for Bricks001_Color.png", exact: true }).selectOption("roughness");
+    await expect(page.locator("#workbenchStatus")).toBeEmpty();
     await page.locator("#workbenchApply").click();
     await expect(page.locator("#workbenchApply")).toBeEnabled();
     await expect(page.locator("#workbenchStatus")).toBeEmpty();
-  }
-  async function exportedMaterial() {
-    await page.locator("#openAgain").click();
-    const download = page.waitForEvent("download");
-    await page.locator("#exportGlb").click();
-    lastExportPath = await (await download).path();
-    const bytes = await readFile(lastExportPath);
-    await page.locator("#filePanel [data-close]").click();
-    return readGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)).json.materials[materialIndex];
-  }
-  await applyType("glass");
-  const glass = await exportedMaterial();
-  glassPath = lastExportPath;
-  expect(glass.pbrMetallicRoughness).toEqual({
-    baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.03
+    await page.locator("#materialWorkbench").evaluate(panel => { panel.scrollTop = 0; });
+    await page.locator("#materialWorkbench").screenshot({ path: `test-results/workbench-map-roles.png` });
+
+    async function exportedPixels() {
+      await page.locator("#openAgain").click();
+      const download = page.waitForEvent("download");
+      await page.locator("#exportGlb").click();
+      const bytes = await readFile(await (await download).path());
+      const { json, binary } = readGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      const material = json.materials[index];
+      const images = {};
+      for (const [kind, info] of Object.entries({
+        normal: material.normalTexture, ao: material.occlusionTexture,
+        packed: material.pbrMetallicRoughness.metallicRoughnessTexture
+      })) {
+        expect(info.texCoord).toBe(1);
+        const image = json.images[json.textures[info.index].source];
+        const view = json.bufferViews[image.bufferView];
+        images[kind] = [...binary.slice(view.byteOffset || 0, (view.byteOffset || 0) + view.byteLength)];
+      }
+      await page.locator("#filePanel [data-close]").click();
+      return page.evaluate(async images => {
+        const pixels = {};
+        for (const [kind, bytes] of Object.entries(images)) {
+          const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 2;
+          const context = canvas.getContext("2d");
+          context.drawImage(bitmap, 0, 0);
+          pixels[kind] = [...context.getImageData(0, 0, 1, 1).data];
+          bitmap.close();
+        }
+        return pixels;
+      }, images);
+    }
+    const first = await exportedPixels();
+    expect(first.normal).toEqual([128, 191, 250, 255]);
+    expect(first.ao).toEqual([70, 70, 70, 255]);
+    expect(first.packed).toEqual([255, 180, 220, 255]);
+    // An individually added AO replaces derived ARM AO without losing other maps.
+    await dropMaps([{ name: "Bricks001_AmbientOcclusion.png", pixel: [110, 110, 110] }]);
+    await page.locator("#workbenchApply").click();
+    await expect(page.locator("#workbenchApply")).toBeEnabled();
+    const second = await exportedPixels();
+    expect(second.ao).toEqual([110, 110, 110, 255]);
+    expect(second.normal).toEqual([128, 191, 250, 255]);
+    expect(errors).toEqual([]);
   });
-  expect(glass.extensions).toEqual({
-    KHR_materials_transmission: { transmissionFactor: 0.98 },
-    KHR_materials_ior: { ior: 1.5 }
-  });
-  expect(glass.extras.archicad.clearGlassOverride).toBe(true);
-  for (const type of ["surface", "metal", "lacquered"]) {
-    await applyType(type);
-    const opaque = await exportedMaterial();
-    expect(opaque.extensions?.KHR_materials_transmission).toBeUndefined();
-    expect(opaque.extensions?.KHR_materials_volume).toBeUndefined();
-    expect(opaque.extras.archicad.clearGlassOverride).toBe(false);
-    await page.locator("#workbenchUndo").click();
+
+  test("Workbench converts a surface to clean physical glass and back, with export and undo", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#aboutButton").click();
+    await page.locator("#materialWorkbenchEntry").click();
+    await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
+    await expect(page.locator("#workbenchApply")).toBeEnabled();
+    const materialIndex = Number((await page.locator("#workbenchMaterial").textContent()).match(/#(\d+)/)[1]);
+    let lastExportPath;
+    let glassPath;
+
+    async function applyType(type) {
+      await page.locator("#workbenchType").selectOption(type);
+      await page.locator("#workbenchApply").click();
+      await expect(page.locator("#workbenchApply")).toBeEnabled();
+      await expect(page.locator("#workbenchStatus")).toBeEmpty();
+    }
+    async function exportedMaterial() {
+      await page.locator("#openAgain").click();
+      const download = page.waitForEvent("download");
+      await page.locator("#exportGlb").click();
+      lastExportPath = await (await download).path();
+      const bytes = await readFile(lastExportPath);
+      await page.locator("#filePanel [data-close]").click();
+      return readGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)).json.materials[materialIndex];
+    }
+    await applyType("glass");
+    const glass = await exportedMaterial();
+    glassPath = lastExportPath;
+    expect(glass.pbrMetallicRoughness).toEqual({
+      baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.03
+    });
+    expect(glass.extensions).toEqual({
+      KHR_materials_transmission: { transmissionFactor: 0.98 },
+      KHR_materials_ior: { ior: 1.5 }
+    });
+    expect(glass.extras.archicad.clearGlassOverride).toBe(true);
+    for (const type of ["surface", "metal", "lacquered"]) {
+      await applyType(type);
+      const opaque = await exportedMaterial();
+      expect(opaque.extensions?.KHR_materials_transmission).toBeUndefined();
+      expect(opaque.extensions?.KHR_materials_volume).toBeUndefined();
+      expect(opaque.extras.archicad.clearGlassOverride).toBe(false);
+      await page.locator("#workbenchUndo").click();
+      await expect(page.locator("#workbenchType")).toHaveValue("glass");
+    }
+    await page.locator("#workbenchReset").click();
+    await expect(page.locator("#workbenchReset")).toBeDisabled();
+
+    // Reopen actual saved glass so the next edit starts from a physical-glass
+    // baseline, rather than from the first model's opaque original material.
+    await page.setInputFiles("#fileInput", {
+      name: "saved-glass.glb", mimeType: "model/gltf-binary", buffer: await readFile(glassPath)
+    });
+    await expect(page.locator("#workbenchMaterial")).toHaveText("—");
+    await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
     await expect(page.locator("#workbenchType")).toHaveValue("glass");
-  }
-  await page.locator("#workbenchReset").click();
-  await expect(page.locator("#workbenchReset")).toBeDisabled();
-
-  // Reopen actual saved glass so the next edit starts from a physical-glass
-  // baseline, rather than from the first model's opaque original material.
-  await page.setInputFiles("#fileInput", {
-    name: "saved-glass.glb", mimeType: "model/gltf-binary", buffer: await readFile(glassPath)
+    await applyType("surface");
+    const reopenedSurface = await exportedMaterial();
+    expect(reopenedSurface.extensions?.KHR_materials_transmission).toBeUndefined();
+    expect(reopenedSurface.extras.archicad.clearGlassOverride).toBe(false);
+    await page.locator("#workbenchReset").click();
+    await expect(page.locator("#workbenchType")).toHaveValue("glass");
+    expect(errors).toEqual([]);
   });
-  await expect(page.locator("#workbenchMaterial")).toHaveText("—");
-  await page.locator("body > canvas").click({ position: { x: 640, y: 400 } });
-  await expect(page.locator("#workbenchType")).toHaveValue("glass");
-  await applyType("surface");
-  const reopenedSurface = await exportedMaterial();
-  expect(reopenedSurface.extensions?.KHR_materials_transmission).toBeUndefined();
-  expect(reopenedSurface.extras.archicad.clearGlassOverride).toBe(false);
-  await page.locator("#workbenchReset").click();
-  await expect(page.locator("#workbenchType")).toHaveValue("glass");
-  expect(errors).toEqual([]);
-});
 
-async function openBlenderTools(page) {
-  if (!await page.locator("#blenderRenderPanel").evaluate(panel => panel.open)) {
-    if (!await page.locator("#aboutMenu").isVisible())
-      await page.locator("#aboutButton").click();
-    await page.locator("#blenderRenderEntry").click();
+  async function openBlenderTools(page) {
+    if (!await page.locator("#blenderRenderPanel").evaluate(panel => panel.open)) {
+      if (!await page.locator("#aboutMenu").isVisible())
+        await page.locator("#aboutButton").click();
+      await page.locator("#blenderRenderEntry").click();
+    }
   }
-}
 
-async function expectVisibleCanvas(page) {
-  const canvas = page.locator("body > canvas");
-  await expect(canvas).toBeVisible();
-  // WebKit may clear the WebGL drawing buffer after compositing, so test the
-  // actually displayed canvas rather than readPixels/drawImage afterwards.
-  const screenshot = await canvas.screenshot();
-  expect(screenshot.byteLength).toBeGreaterThan(20_000);
-}
+  async function expectVisibleCanvas(page) {
+    const canvas = page.locator("body > canvas");
+    await expect(canvas).toBeVisible();
+    // Test the composited view instead of reading the renderer's drawing buffer.
+    const screenshot = await canvas.screenshot();
+    expect(screenshot.byteLength).toBeGreaterThan(20_000);
+  }
 
-test("debug uses WebGPU and switches path tracer kernels without reloading", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("drop-view-renderer-mode", "webgpu"));
-  await page.reload();
-  await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#photo1Button")).toHaveAttribute("title", "Progressive path tracing");
-  await expect(page.locator("#pathTracerKernelPicker")).toBeHidden();
-  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-
-  const webGpuAvailable = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
-  if (process.env.DVR_REQUIRE_WEBGPU === "1") expect(webGpuAvailable).toBe(true);
-  await page.evaluate(() => localStorage.setItem("drop-view-renderer-mode", "webgl"));
-  await page.goto("/?rendererDebug=1");
-  await expect(page.locator('[data-renderer-mode]')).toHaveCount(0);
-  if (webGpuAvailable) {
+  test("debug uses WebGPU and switches path tracer kernels without reloading", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/?rendererDebug=1");
     await page.locator("#aboutButton").click();
     const megakernel = page.locator('[data-path-tracer-kernel="megakernel"]');
     const wavefront = page.locator('[data-path-tracer-kernel="wavefront"]');
@@ -506,17 +666,17 @@ test("debug uses WebGPU and switches path tracer kernels without reloading", asy
     await expect(page.locator("#photo1Button")).toHaveText("PATH TRACER");
     await page.locator("#photo1Button").click();
     await expect(page.locator("#performanceStats")).toHaveText(/SAMPLES • [1-9][0-9]*/, { timeout: 20_000 });
-    const openedAt = await page.evaluate(() => performance.timeOrigin);
+    await page.locator("html").evaluate(root => { root.dataset.beforeKernelSwitch = "true"; });
     if (!await page.locator("#aboutMenu").isVisible()) await page.locator("#aboutButton").click();
     await wavefront.click();
     await expect(wavefront).toHaveAttribute("aria-pressed", "true");
     await expect(megakernel).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("#performanceStats")).toHaveText(/SAMPLES • [1-9][0-9]*/, { timeout: 30_000 });
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(openedAt);
+    await expect(page.locator("html")).toHaveAttribute("data-before-kernel-switch", "true");
     await page.locator("#photo1Button").click();
     await expect(page.locator("#photo1Button")).toHaveText("RESUME");
 
-    // Keep recovery coverage after dropping the UI's cross-backend reload.
+    // Exercise the device-loss recovery handoff.
     const recovered = page.waitForEvent("load");
     await page.evaluate(() => window.dispatchEvent(new CustomEvent(
       "dropview:gpu-device-lost", { detail: { api: "test", scope: "viewer" } }
@@ -528,190 +688,126 @@ test("debug uses WebGPU and switches path tracer kernels without reloading", asy
     await expect(wavefront).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("body > canvas")).toBeVisible();
     expect(errors).toEqual([]);
-  } else {
-    await expect(page.locator("#startMessageText")).toHaveText(/could not start/i);
-    await expect(page.locator("#photo1Button")).not.toHaveAttribute("title", "Progressive path tracing");
-  }
-});
-
-test("a user GLB saves and reopens as a visible render package", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => {
-    if (message.type() === "error") errors.push(message.text());
   });
 
-  await page.goto("/");
-  await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-  await expect(page.locator("#photo1Button")).toBeEnabled();
-  await expectVisibleCanvas(page);
+  test("a user GLB saves and reopens as a visible render package", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
 
-  await page.locator("#openAgain").click();
-  await expect(page.locator("#filePanel #openModelFile")).toBeVisible();
-  await expect(page.locator("#filePanel #exportGlb")).toBeVisible();
-  await expect(page.locator("#filePanel #renderSnapshotExport")).toHaveCount(0);
-  await expect(page.locator("#filePanel #renderPackageInput")).toHaveCount(0);
-  await expect(page.locator("#filePanel #renderBridgeRender")).toHaveCount(0);
-  await page.locator("#filePanel [data-close]").click();
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await expect(page.locator("#photo1Button")).toBeEnabled();
+    await expectVisibleCanvas(page);
 
-  await openBlenderTools(page);
-  await page.locator("#importTab").click();
-  await expect(page.locator("#importTab")).toHaveText("IMPORT / EXPORT");
-  await expect(page.locator("#exportTab")).toHaveText("RENDER");
-  await expect(page.locator("#openRenderPackage")).toBeVisible();
-  await expect(page.locator("#renderBridgeRender")).toBeHidden();
-  await page.locator("#exportTab").click();
-  await expect(page.locator("#renderBridgeRender")).toHaveText("RENDER SCENE");
-  await expect(page.locator("#renderDenoise")).toBeChecked();
-  await expect(page.locator("#renderAdaptive")).toBeChecked();
-  await page.locator("#renderDenoise").uncheck();
-  await page.locator("#renderAdaptive").uncheck();
-  await expect(page.locator("#renderDenoise")).not.toBeChecked();
-  await expect(page.locator("#renderAdaptive")).not.toBeChecked();
-  await page.locator("#importTab").click();
-  await expect(page.locator("#renderSnapshotExport")).toBeEnabled();
-  const downloadPromise = page.waitForEvent("download");
-  await page.locator("#renderSnapshotExport").click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("demo_house_2.dvrender");
-  const packagePath = await download.path();
-  expect(packagePath).toBeTruthy();
-  expect((await stat(packagePath)).size).toBeGreaterThan(1_000_000);
+    await page.locator("#openAgain").click();
+    await expect(page.locator("#filePanel #openModelFile")).toBeVisible();
+    await expect(page.locator("#filePanel #exportGlb")).toBeVisible();
+    await expect(page.locator("#filePanel #renderSnapshotExport")).toHaveCount(0);
+    await expect(page.locator("#filePanel #renderPackageInput")).toHaveCount(0);
+    await expect(page.locator("#filePanel #renderBridgeRender")).toHaveCount(0);
+    await page.locator("#filePanel [data-close]").click();
 
-  await page.locator("#importTab").click();
-  await page.setInputFiles("#renderPackageInput", packagePath);
-  await expect(page.locator("#blenderRenderPanel")).not.toHaveAttribute("open", "");
-  await expect(page.locator("#photo1Button")).toBeEnabled();
-  await expectVisibleCanvas(page);
-
-  expect(errors).toEqual([]);
-});
-
-test("orthographic package preserves the zoomed portrait camera frame on reopen", async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 1000 });
-  await page.goto("/");
-  await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-  await page.locator("#orthoButton").click();
-  const canvas = page.locator("body > canvas");
-  await canvas.hover();
-  await page.mouse.wheel(0, -200);
-  // OrbitControls handles the wheel synchronously; await a displayed frame.
-  await expectVisibleCanvas(page);
-
-  async function exportPackage() {
     await openBlenderTools(page);
     await page.locator("#importTab").click();
+    await expect(page.locator("#importTab")).toHaveText("IMPORT / EXPORT");
+    await expect(page.locator("#exportTab")).toHaveText("RENDER");
+    await expect(page.locator("#openRenderPackage")).toBeVisible();
+    await expect(page.locator("#renderBridgeRender")).toBeHidden();
+    await page.locator("#exportTab").click();
+    await expect(page.locator("#renderBridgeRender")).toHaveText("RENDER SCENE");
+    await expect(page.locator("#renderDenoise")).toBeChecked();
+    await expect(page.locator("#renderAdaptive")).toBeChecked();
+    await page.locator("#renderDenoise").uncheck();
+    await page.locator("#renderAdaptive").uncheck();
+    await expect(page.locator("#renderDenoise")).not.toBeChecked();
+    await expect(page.locator("#renderAdaptive")).not.toBeChecked();
+    await page.locator("#importTab").click();
+    await expect(page.locator("#renderSnapshotExport")).toBeEnabled();
     const downloadPromise = page.waitForEvent("download");
     await page.locator("#renderSnapshotExport").click();
-    const path = await (await downloadPromise).path();
-    const bytes = await readFile(path);
-    return { path, manifest: JSON.parse(bytes.subarray(12, 12 + bytes.readUInt32LE(8))) };
-  }
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe("demo_house_2.dvrender");
+    const packagePath = await download.path();
+    expect(packagePath).toBeTruthy();
+    expect((await stat(packagePath)).size).toBeGreaterThan(1_000_000);
 
-  const first = await exportPackage();
-  const camera = first.manifest.viewSession.camera;
-  expect(camera.projection).toBe("ortho");
-  expect(camera.zoom).toBeGreaterThan(1);
-  const frame = camera.orthographic;
-  expect((frame.right - frame.left) / (frame.top - frame.bottom))
-    .toBeCloseTo(first.manifest.renderSize.width / first.manifest.renderSize.height, 6);
-  await page.locator("#importTab").click();
-  await page.setInputFiles("#renderPackageInput", first.path);
-  await expect(page.locator("#blenderRenderPanel")).not.toHaveAttribute("open", "");
-  await expectVisibleCanvas(page);
-  const second = await exportPackage();
-  expect(second.manifest.viewSession.camera.orthographic).toEqual(frame);
-  expect(second.manifest.viewSession.camera.zoom).toBeCloseTo(camera.zoom, 6);
-});
+    await page.locator("#importTab").click();
+    await page.setInputFiles("#renderPackageInput", packagePath);
+    await expect(page.locator("#blenderRenderPanel")).not.toHaveAttribute("open", "");
+    await expect(page.locator("#photo1Button")).toBeEnabled();
+    await expectVisibleCanvas(page);
 
-test("a lost WebGL context rebuilds the visible viewer", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => {
-    if (message.type() === "error") errors.push(message.text());
+    expect(errors).toEqual([]);
   });
-  await page.goto("/");
-  await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
-  await expectVisibleCanvas(page);
 
-  const supported = await page.evaluate(() => {
-    window.__dropViewGpuRecoveryEvents = [];
-    window.addEventListener("dropview:gpu-context-lost", () => {
-      window.__dropViewGpuRecoveryEvents.push("lost");
-    });
-    window.addEventListener("dropview:gpu-context-restored", () => {
-      window.__dropViewGpuRecoveryEvents.push("restored");
-    });
-    const canvas = document.querySelector("body > canvas");
-    const context = canvas?.getContext("webgl2");
-    const extension = context?.getExtension("WEBGL_lose_context");
-    if (!extension) return false;
-    extension.loseContext();
-    setTimeout(() => extension.restoreContext(), 150);
-    return true;
+  test("orthographic package preserves the zoomed portrait camera frame on reopen", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 1000 });
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#orthoButton").click();
+    const canvas = page.locator("body > canvas");
+    await canvas.hover();
+    await page.mouse.wheel(0, -200);
+    // OrbitControls handles the wheel synchronously; await a displayed frame.
+    await expectVisibleCanvas(page);
+
+    async function exportPackage() {
+      await openBlenderTools(page);
+      await page.locator("#exportTab").click();
+      // Keep this sample-cap fixture short at the imported portrait resolution.
+      await page.locator("#renderTargetSamples").fill("4");
+      await page.locator("#importTab").click();
+      const downloadPromise = page.waitForEvent("download");
+      await page.locator("#renderSnapshotExport").click();
+      const path = await (await downloadPromise).path();
+      const bytes = await readFile(path);
+      return { path, manifest: JSON.parse(bytes.subarray(12, 12 + bytes.readUInt32LE(8))) };
+    }
+
+    const first = await exportPackage();
+    const camera = first.manifest.viewSession.camera;
+    expect(camera.projection).toBe("ortho");
+    expect(camera.zoom).toBeGreaterThan(1);
+    const frame = camera.orthographic;
+    expect((frame.right - frame.left) / (frame.top - frame.bottom))
+      .toBeCloseTo(first.manifest.renderSize.width / first.manifest.renderSize.height, 6);
+    await page.locator("#importTab").click();
+    await page.setInputFiles("#renderPackageInput", first.path);
+    await expect(page.locator("#blenderRenderPanel")).not.toHaveAttribute("open", "");
+    await expectVisibleCanvas(page);
+    const second = await exportPackage();
+    expect(second.manifest.viewSession.camera.orthographic).toEqual(frame);
+    expect(second.manifest.viewSession.camera.zoom).toBeCloseTo(camera.zoom, 6);
+    expect(second.manifest.renderJob.samples).toBe(4);
+    await page.locator("#blenderRenderPanel [data-close]").click();
+    await page.locator("#photo1Button").click();
+    const stats = page.locator("#performanceStats");
+    await expect(stats).toHaveText("SAMPLES • 4", { timeout: 60_000 });
   });
-  if (!supported) {
-    test.info().annotations.push({
-      type: "WebGL",
-      description: "WEBGL_lose_context is unavailable in this WebKit runtime."
-    });
-    return;
-  }
 
-  await expect.poll(() => page.evaluate(
-    () => window.__dropViewGpuRecoveryEvents
-  )).toEqual(["lost", "restored"]);
-  await expectVisibleCanvas(page);
-  await page.locator("#openAgain").click();
-  await expect(page.locator("#exportModelName")).toHaveText("demo_house_2.glb");
-
-  await page.locator("#filePanel [data-close]").click();
-  await page.locator("#aboutButton").click();
-  await page.locator("#materialWorkbenchEntry").click();
-  const materialPreview = page.locator("#workbenchSpherePreview canvas");
-  await expect(materialPreview).toBeVisible();
-  const previewRecovered = await materialPreview.evaluate(canvas => {
-    const context = canvas.getContext("webgl2");
-    const extension = context?.getExtension("WEBGL_lose_context");
-    if (!extension) return false;
-    return new Promise(resolve => {
-      canvas.addEventListener("webglcontextrestored", () => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
-      }, { once: true });
-      extension.loseContext();
-      setTimeout(() => extension.restoreContext(), 150);
+  test("the default WebGPU path tracer renders without exposing debug settings", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
     });
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#photo1Button")).toBeEnabled();
+    await expect(page.locator(".webgpu-tuning")).toHaveCount(0);
+    await expect(page.locator("#pathTracerKernelPicker")).toBeHidden();
+    await page.locator("#photo1Button").click();
+    await expect(page.locator("#performanceStats")).toHaveText(
+      /SAMPLES • [1-9][0-9]*/,
+      { timeout: 60_000 }
+    );
+    await expect(page.locator("#photo1Button")).not.toHaveAttribute("aria-busy", "true");
+    await expectVisibleCanvas(page);
+    expect(errors).toEqual([]);
   });
-  if (previewRecovered) {
-    const previewScreenshot = await materialPreview.screenshot();
-    expect(previewScreenshot.byteLength).toBeGreaterThan(1_000);
-  } else {
-    test.info().annotations.push({
-      type: "WebGL",
-      description: "Material preview context-loss coverage is unavailable."
-    });
-  }
-  expect(errors).toEqual([]);
-});
-
-test("the WebGL path tracer builds its BVH in a worker", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("console", message => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  await page.goto("/");
-  await page.setInputFiles("#fileInput", modelPath);
-  await expect(page.locator("#photo1Button")).toBeEnabled();
-  await page.locator("#photo1Button").click();
-  await expect(page.locator("#performanceStats")).toHaveText(
-    /SAMPLES • [1-9][0-9]*/,
-    { timeout: 60_000 }
-  );
-  await expect(page.locator("#photo1Button")).not.toHaveAttribute("aria-busy", "true");
-  await expectVisibleCanvas(page);
-  expect(errors).toEqual([]);
 });

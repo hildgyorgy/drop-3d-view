@@ -7,8 +7,9 @@
 */
 
 import * as THREE from "three";
+import { ClippingGroup } from "three/webgpu";
 import { State } from "../core/state.js";
-import { forEachMesh } from "../core/model-utils.js";
+import { scene } from "../core/scene.js";
 import {
   sectionButton,
   sectionSlider,
@@ -20,7 +21,10 @@ import {
 import { scheduleSectionCapRebuild } from "./section-cap.js";
 import { sectionCapMaterial, sectionEdgeMaterial } from "../model/materials.js";
 import { deactivatePhoto1, updatePhoto1Availability } from "../view/photo1.js";
-import { invalidateSunShadow } from "../view/ground-sun.js";
+
+const clippingGroup = new ClippingGroup();
+clippingGroup.clipShadows = true;
+scene.add(clippingGroup);
 
 /* ======================================================
    SECTION
@@ -156,28 +160,13 @@ export function updateSectionPlane() {
 export function applyClipping() {
   if (!State.model) return;
 
-  forEachMesh(State.model, node => {
-    const materials = Array.isArray(node.material) ? node.material : [node.material];
-
-    materials.forEach(material => {
-      material.clippingPlanes = State.sectionEnabled ? [State.sectionPlane] : [];
-
-      material.clipShadows = true;
-
-      material.needsUpdate = true;
-    });
-  });
-
-  if (State.edgeGroup) {
-    State.edgeGroup.traverse(node => {
-      if (!node.material) return;
-
-      node.material.clippingPlanes = State.sectionEnabled ? [State.sectionPlane] : [];
-
-      node.material.needsUpdate = true;
-    });
+  clippingGroup.enabled = State.sectionEnabled;
+  clippingGroup.clippingPlanes = State.sectionEnabled ? [State.sectionPlane] : [];
+  for (const object of [State.model, State.edgeGroup]) {
+    if (!object) continue;
+    if (State.sectionEnabled && object.parent !== clippingGroup) clippingGroup.attach(object);
+    else if (!State.sectionEnabled && object.parent === clippingGroup) scene.attach(object);
   }
 
-  invalidateSunShadow();
   scheduleSectionCapRebuild();
 }

@@ -1,20 +1,19 @@
 # Roadmap
 
-Last reconciled **2026-12-13**.
+Last reconciled **2026-12-21**.
 
 ## Agreed direction
 
 - Preserve the fast browser presentation tool and one shared UI.
-- Keep the normal WebGL view while WebGPU is brought to adequate compatibility, visual behavior and stability. The WebGPU-only debug view supports testing both path tracer kernels.
+- Use Three.js WebGPU for the normal viewer and keep both kernels and tuning available in the debug view.
 - Keep button-driven in-app path tracing and scene save/open. Final unattended rendering belongs to the separate native companion.
 - Keep the flattened `.dvrender` workflow, applied GLB editing and native browser-extension connection.
 
-## Before the next rendering change
+## After the WebGPU migration
 
-1. **User decision, 2026-12-05:** retain the selectable Wavefront/Megakernel debug mode and Safari's Megakernel default. Wait for stable Three.js r188, evaluate it, then decide how to introduce WebGPU into the public view. This is the intended next milestone, not an automatic switch to a WebGPU-only app or authorization to deploy now.
-2. Verify the pinned-versus-proposed Three.js/tracer/BVH API contract before upgrading anything.
-3. Perform the relevant [rendering checks](RENDERING.md), including real Safari material/PMREM behavior, camera/frame preservation, and representative memory use. Do not treat a smoke run as long-run proof.
-4. Document measured results and actual regressions, replacing stale status entries.
+1. Check native Safari, Chromium and mobile against the r188 baseline. Compare glass, clearcoat, HDRI/PMREM, transparent cutouts and the Workbench sphere on representative models.
+2. Evaluate the Sunlit Hall techniques separately on imported architecture. Its transmitted shadows, pool caustics, volumetric light and baked probe grids are explicit scene and material features. Start by assessing transmitted sunlight for glazing and water in the normal raster view. See the [r188 demo source](https://github.com/mrdoob/three.js/blob/r188/examples/webgpu_demo_hall.html).
+3. Measure sustained performance and GPU memory before adjusting fixed frame budgets or enabling features by default.
 
 ## Deferred by user decision
 
@@ -23,12 +22,11 @@ Last reconciled **2026-12-13**.
 | More UV/parity and large-texture memory investigation | Workbench review initially selected filename/manual roles, AO and DX normals. Those shipped; broader UV/VRAM work was deferred. Revisit with a concrete model/problem. |
 | Anti-tiling | New cross-renderer/material-export feature, not a small filename fix. Needs aligned albedo/normal/roughness treatment and a plan for GLB/Cycles consistency. |
 | Native Metal renderer alternative | Investigate as a possible **Cycles alternative in the Render app**, never a replacement for the real-time viewer. User requested waiting several versions before substantive testing. |
-| WebGPU-only public app | Wait for sufficient device/browser support and reliable rendering. Preserve WebGL until an explicit migration decision. |
 
 ## Investigation candidates, not promises
 
 - Physical sun-through-glass lighting and caustics; retire approximations only when a real replacement is verified on representative scenes.
-- Evaluate both debug **0.0.31** WebGPU kernels on representative models and devices. Native Safari ran both on one demo with 0.0.30. Prioritize repeatability, time to the first traced frame, sustained progress and device stability. Test Three.js r188 separately once the stable package is available. The **2026-12-13** upstream check found r187 still published as latest. See [rendering](RENDERING.md).
+- Evaluate both debug **0.0.31** WebGPU kernels on representative models and devices. Native Safari ran both on one demo with 0.0.30. Prioritize repeatability, time to the first traced frame, sustained progress and device stability. See [rendering](RENDERING.md).
 - Geographic/date/time sun studies beyond current exported/manual sun direction.
 - Finer visibility selection beyond top-level groups.
 - More complete support-site documentation for the native connection and newer tools, in the separate `app-support` repo.

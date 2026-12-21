@@ -8,7 +8,7 @@
 
 import * as THREE from "three";
 import { State } from "../core/state.js";
-import { scene, renderer, sun } from "../core/scene.js";
+import { scene, sun, shadowStrength, syncWebGpuEnvironmentToSun } from "../core/scene.js";
 import { invalidateShadow } from "../core/shadow-update.js";
 import { sunAngle, sunHeight, shadowToggle } from "../core/dom.js";
 import { renaissanceMaterial } from "../model/materials.js";
@@ -17,12 +17,15 @@ import {
   sunControlAngles
 } from "../model/sun-metadata.js";
 
+// WebGPU's transparent ShadowMaterial looks lighter than the WebGL catcher at
+// the same opacity. Calibrate only the empty ground; model shadows still use
+// the shared sun and hemisphere lights.
+export const WEBGPU_GROUND_SHADOW_OPACITY = 0.65;
+
 export function invalidateSunShadow() {
   invalidateShadow(sun.shadow);
 }
 
-// The sun and model are static between explicit UI changes. Both renderer
-// backends support per-light shadow invalidation through LightShadow.
 invalidateSunShadow();
 
 /* ======================================================
@@ -39,7 +42,7 @@ export function createGround() {
 
   const material = new THREE.ShadowMaterial({
     color: 0x000000,
-    opacity: 0.18
+    opacity: WEBGPU_GROUND_SHADOW_OPACITY
   });
 
   State.ground = new THREE.Mesh(geometry, material);
@@ -98,6 +101,7 @@ export function configureSun() {
 
   sun.shadow.camera.updateProjectionMatrix();
   invalidateSunShadow();
+  syncWebGpuEnvironmentToSun(direction);
 }
 
 export function applyImportedSun(sunData) {
@@ -130,9 +134,11 @@ export function applyImportedSun(sunData) {
 ====================================================== */
 
 shadowToggle.addEventListener("change", () => {
-  renderer.shadowMap.enabled = shadowToggle.checked;
-
-  sun.castShadow = shadowToggle.checked;
+  // Keep WebGPU's shadow pass allocated. Toggling renderer.shadowMap.enabled
+  // after compilation can leave a stale ShadowNode without a depth texture.
+  // Keep the shadow texture and shader pipeline alive across WIRE / B&W
+  // transitions. Only its contribution changes at runtime.
+  shadowStrength.setEnabled(shadowToggle.checked);
 
   if (State.ground) State.ground.visible = shadowToggle.checked;
   if (shadowToggle.checked) invalidateSunShadow();

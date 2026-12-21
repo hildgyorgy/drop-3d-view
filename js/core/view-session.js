@@ -1,5 +1,5 @@
 /*
-   Renderer-independent view state for a future WebGL/WebGPU restart.
+   Renderer-independent view state for GPU recovery and scene interchange.
 
    The loaded model stays in memory; this snapshot contains only the small
    state needed to reconstruct the same view around that model. Renderer,

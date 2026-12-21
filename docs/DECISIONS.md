@@ -6,17 +6,13 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 **Problem:** long unattended browser renders, queues and browser download/device limits made a render station cumbersome. **Decision:** retain one-click in-app path tracing and scene save/open, but move final/batch rendering to the separate native Cycles companion. The old iframe/IndexedDB browser render queue was removed. The current IndexedDB backend handoff is unrelated and must stay. Reconsider additional browser automation only for a specific user need and measured benefit.
 
-## Keep WebGL while developing WebGPU
+## Adopt WebGPU as the sole renderer
 
-**Problem:** experimental renderer capabilities, images and device stability differ. **Decision:** use one shared UI/module contract. The normal view uses WebGL and the debug view requires WebGPU. Require broad support, material/lighting checks and stability evidence before promotion; preserve normal-view WebGL path tracing during upstream API migration.
+**2026-12-21.** The user selected a single WebGPU viewer on Three.js r188. Normal URLs use built-in settings. The debug flag keeps the kernel picker and tuning. Three.js's native WebGPU backend starts directly, with an explicit startup error when unavailable. The legacy renderer, tracer and build graph were removed.
 
-**2026-12-04:** upgrade the debug WebGPU path tracer to 0.0.30 and BVH 0.10.0 on the shared Three.js r187 pin. The upstream release removed the WebGL tracer, so the WebGL build resolves the existing 0.0.28 and BVH 0.9.17 through separate aliases. Treat r188 as a separate raster/lighting evaluation. On the tested macOS WebKit runner, the wavefront path stalled at zero samples on the demo. Use the megakernel on Safari-detected browsers and rerun the real-adapter demo check before revisiting the workaround.
+The r188 release removed WebGL Water2 and changed WebGPU Water2Mesh. Use the current add-on with the viewer's connected-plane selection and depth-weighted refraction. Keep Safari's established Megakernel default and carry debug experiments forward independently of the migration. See [release notes](https://github.com/mrdoob/three.js/releases/tag/r188).
 
-**2026-12-05:** native Safari 27.2 ran both kernels in a short demo check. Retain the Safari megakernel default and expose Wavefront as an explicit debug choice until there is broader stability evidence. Kernel switching discards samples and keeps the loaded scene in place.
-
-**2026-12-05, follow-up user comparison:** both screenshots showed 151 samples with ARCH GLASS on; the user reported 86 seconds for Megakernel and 96 seconds for Wavefront. This single run supports retaining Safari's Megakernel default, not a universal kernel ranking. Keep both selectable in debug, wait for stable Three.js r188, then evaluate and decide on public WebGPU integration. Public behavior stays unchanged in the meantime.
-
-**2026-12-13.** Adopt tracer 0.0.31 with its required BVH 0.10.1 in the WebGPU debug build. The release addresses UV1 sampling used by Workbench meter mapping. Its Three.js peer range includes r187, so the existing pin lets us evaluate the tracer fixes independently of the r188 raster and lighting changes. Keep the existing WebGL aliases and the Safari kernel default. See the [upstream release](https://github.com/gkjohnson/three-gpu-pathtracer/releases/tag/v0.0.31).
+**2026-12-21.** Compare transmitted glass shadows in the debug ORIGINAL view before choosing a production policy. Clear architectural glazing can read well with the current shadow omission. Tinted glazing benefits from testing attenuation on the receiving surface. Use the r188 transmitted shadow map with an explicit material node and start the experiment off on every page load.
 
 ## Native extension connection
 
@@ -40,11 +36,11 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 **Problem:** loose JPG/PNG files do not provide a reliable material-slot declaration. **Decision:** recognize common filename tokens, expose editable type selectors and retain unknown images for assignment. DX normal conversion and ARM AO extraction happen for rendering/export while raw inputs remain available for undo/handoff.
 
-**Problem:** new world-size texture mapping must not destroy authored UVs. **Decision:** keep source UV0 and append a separate meter-projected UV1. Box-projection seams on curved surfaces and occupied/incompatible UV1 cases are explicit limitations. The WebGL tracer's UV alias is temporary geometry, not loss of the source map. Anti-tiling and broader mapping changes are deferred.
+**Problem:** new world-size texture mapping must not destroy authored UVs. **Decision:** keep source UV0 and append a separate meter-projected UV1. Box-projection seams on curved surfaces and occupied/incompatible UV1 cases are explicit limitations. Both raster and path tracing use the selected UV channel. Anti-tiling and broader mapping changes are deferred.
 
 ## Keep animated pool water a surface preview
 
-WATER uses the connected planar patch under the clicked face with Three.js r187 Water2 on WebGL and Water2Mesh on WebGPU. Matching world positions across UV seams preserves the selected patch in grouped exports. Earlier whole-shell rendering let bottom and side faces compete with pool walls and floors during orbit. The raster pass hides the rest of the closed water shell and preserves disconnected parts and source geometry. Saved GLBs restore the preview using model-space plane metadata. Keep one active surface per model, as agreed on 2026-12-06. Applying WATER to another patch moves the preview there.
+WATER uses the connected planar patch under the clicked face with Three.js r188 Water2Mesh. Matching world positions across UV seams preserves the selected patch in grouped exports. Earlier whole-shell rendering let bottom and side faces compete with pool walls and floors during orbit. The raster pass hides the rest of the closed water shell and preserves disconnected parts and source geometry. Saved GLBs restore the preview using model-space plane metadata. Keep one active surface per model, as agreed on 2026-12-06. Applying WATER to another patch moves the preview there.
 
 Lengthening the ripple tile from two to eight metres reduced obvious repeats, but regular bright bands remained visible across a single pool. Vary crest direction and strength within the tile during texture generation to soften those bands on both renderers. The user accepted the result on 2026-12-06. See [rendering](RENDERING.md#experimental-water-preview) for the current implementation.
 

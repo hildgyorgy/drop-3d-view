@@ -41,7 +41,7 @@ Original GLB metallic-roughness images are not assumed to contain AO in red.
 Uploaded maps
 appear immediately on the small material sphere, before APPLY changes the
 selected model material. The sphere uses the viewer's Three.js renderer backend
-(WebGL or WebGPU), including when no maps are selected. Drag it or use the arrow
+using WebGPU, including when no maps are selected. Drag it or use the arrow
 keys while it is focused to rotate it independently of the model. Color,
 roughness, material type and texture controls update it immediately. It renders
 on demand under fixed studio lighting; sphere UVs approximate a two-metre sample
@@ -102,9 +102,7 @@ texture set instead use that set’s existing UV basis. The original
 `TEXCOORD_0` and source geometry bytes stay intact. This is a box projection:
 curved surfaces can show seams where the projection axis changes. Meshes that
 already have `TEXCOORD_1` are refused, to avoid overwriting their existing
-maps. The WebGL path tracer samples only the first UV set, so scene preparation
-temporarily aliases the new metre UVs to that set for edited materials. The
-source geometry and normal WebGL/WebGPU views keep their original UV sets.
+maps. The WebGPU path tracer samples the selected UV channel directly.
 
 To use a different package on the next surface, click **CLEAR MAPS**, then
 choose or drop the new files. This clears only the pending map selection;

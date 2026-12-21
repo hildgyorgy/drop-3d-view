@@ -1,6 +1,6 @@
 /* Adaptive overlay labels. See README.md for behaviour and removal steps. */
 
-/* A fixed, z-indexed UI isolates blending from the WebGL canvas. */
+/* A fixed, z-indexed UI isolates blending from the GPU canvas. */
 #viewerUI:has(#startScreen.hidden) {
   position: absolute;
   z-index: auto;
@@ -87,7 +87,7 @@
   border-bottom-color: #fff;
 }
 
-/* Safari cannot reliably blend these labels over WebGL. JavaScript samples
+/* Safari cannot reliably blend these labels over the GPU canvas. JavaScript samples
    the canvas underneath and sets a crisp black/white ink per label. */
 .safari-contrast-fallback #viewerUI:has(#startScreen.hidden)
   :is(

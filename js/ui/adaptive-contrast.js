@@ -1,14 +1,12 @@
-/* Safari fallback for labels above the WebGL canvas.
-   WebKit does not reliably mix-blend them with WebGL, so sample the rendered
-   pixels under each visible label and choose solid dark or white ink. */
-
+// Safari's blend-mode fallback for labels over the WebGPU canvas. Sample a
+// downscaled copy periodically.
 import { renderer } from "../core/scene.js";
 
 const root = document.documentElement;
-const viewerUI = document.querySelector("#viewerUI");
 const startScreen = document.querySelector("#startScreen");
+const viewerUI = document.querySelector("#viewerUI");
 const enabled = root.classList.contains("safari-contrast-fallback");
-const labelSelector = [
+const labels = [
   "#openAgain:not(:hover)",
   ".navigation-mode button:not(.active, :hover)",
   "#performanceStats",
@@ -21,63 +19,50 @@ const labelSelector = [
   ".menu-toggle:not(:hover)",
   ".adaptive-text"
 ].join(", ");
-
-const SAMPLE_INTERVAL_MS = 500;
-let pixels = new Uint8Array(0);
-let lastSampleTime = -Infinity;
-
-function sampleLuminance(gl, canvasRect, rect) {
-  const canvas = renderer.domElement;
-  const scaleX = canvas.width / canvasRect.width;
-  const scaleY = canvas.height / canvasRect.height;
-  const x = Math.max(0, Math.floor((rect.left + rect.width * 0.1 - canvasRect.left) * scaleX));
-  const right = Math.min(
-    canvas.width,
-    Math.ceil((rect.right - rect.width * 0.1 - canvasRect.left) * scaleX)
-  );
-  const width = right - x;
-  const y = Math.floor((canvasRect.bottom - rect.top - rect.height / 2) * scaleY);
-
-  if (width <= 0 || y < 0 || y >= canvas.height) return null;
-
-  if (pixels.length < width * 4) pixels = new Uint8Array(width * 4);
-  gl.readPixels(x, y, width, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-
-  let luminance = 0;
-  let samples = 0;
-  for (let i = 0; i < 5; i += 1) {
-    const offset = Math.floor((i * (width - 1)) / 4) * 4;
-    if (pixels[offset + 3] === 0) continue;
-    luminance +=
-      0.2126 * pixels[offset] +
-      0.7152 * pixels[offset + 1] +
-      0.0722 * pixels[offset + 2];
-    samples += 1;
-  }
-  return samples ? luminance / samples : null;
-}
+const sampleCanvas = document.createElement("canvas");
+const context = sampleCanvas.getContext("2d", { willReadFrequently: true });
+let sampling = false;
+let lastSample = -Infinity;
 
 export function updateAdaptiveContrast(time) {
-  if (!enabled || !startScreen.classList.contains("hidden")) return;
-  if (time - lastSampleTime < SAMPLE_INTERVAL_MS) return;
-  lastSampleTime = time;
+  if (!enabled || !context || !startScreen.classList.contains("hidden")) return;
+  if (sampling || time - lastSample < 800) return;
+  lastSample = time;
+  sampling = true;
+  const canvas = renderer.domElement;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) { sampling = false; return; }
 
-  const gl = renderer.getContext();
-  if (gl.isContextLost() || gl.getParameter(gl.FRAMEBUFFER_BINDING) !== null) return;
+  createImageBitmap(canvas).then(bitmap => {
+    const width = Math.min(512, Math.max(1, Math.round(rect.width)));
+    const height = Math.max(1, Math.round(width * rect.height / rect.width));
+    sampleCanvas.width = width;
+    sampleCanvas.height = height;
+    context.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const pixels = context.getImageData(0, 0, width, height).data;
 
-  const canvasRect = renderer.domElement.getBoundingClientRect();
-  if (!canvasRect.width || !canvasRect.height) return;
-
-  for (const label of viewerUI.querySelectorAll(labelSelector)) {
-    const rect = label.getBoundingClientRect();
-    if (!rect.width || !rect.height) continue;
-
-    const luminance = sampleLuminance(gl, canvasRect, rect);
-    if (luminance === null) continue;
-
-    // Hysteresis keeps labels from flickering at the threshold as samples refine.
-    const wasDark = label.style.getPropertyValue("--safari-contrast-ink") === "#202020";
-    const dark = luminance >= (wasDark ? 135 : 160);
-    label.style.setProperty("--safari-contrast-ink", dark ? "#202020" : "#fff");
-  }
+    for (const label of viewerUI.querySelectorAll(labels)) {
+      const box = label.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      let lightness = 0;
+      let samples = 0;
+      for (let index = 0; index < 5; index++) {
+        const screenX = box.left + box.width * (0.1 + index * 0.2);
+        const screenY = box.top + box.height / 2;
+        const x = Math.floor((screenX - rect.left) * width / rect.width);
+        const y = Math.floor((screenY - rect.top) * height / rect.height);
+        if (x < 0 || x >= width || y < 0 || y >= height) continue;
+        const offset = (y * width + x) * 4;
+        lightness += 0.2126 * pixels[offset] + 0.7152 * pixels[offset + 1] + 0.0722 * pixels[offset + 2];
+        samples++;
+      }
+      if (!samples) continue;
+      const wasDark = label.style.getPropertyValue("--safari-contrast-ink") === "#202020";
+      const dark = lightness / samples >= (wasDark ? 135 : 160);
+      label.style.setProperty("--safari-contrast-ink", dark ? "#202020" : "#fff");
+    }
+  }).catch(() => {
+    // Some WebGPU implementations disallow canvas snapshots.
+  }).finally(() => { sampling = false; });
 }
