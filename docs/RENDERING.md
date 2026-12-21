@@ -64,6 +64,8 @@ Debug WEBGPU TUNING exposes **GLASS BLUR**, 0–1, default **0.25**. Changes upd
 
 The transmitted map stores the closest caster toward the sun. The debug renderer also captures opaque depth from the same sun camera, excluding the participating glass materials. Opaque depth limits the light reaching the receiver even where a pane overlaps a solid frame in projection. Both maps update on the sun's existing shadow invalidation schedule.
 
+**LAYERED GLASS** is a separate debug comparison for raster ORIGINAL. It starts off on reload and RESET. Three.js r188 normally samples a shared opaque background for transmission. The experiment refreshes that texture before each front transmission draw so a pane can show a farther pane already drawn in camera-depth order. Thin double-sided glass uses a single sorted draw to handle opposite face windings. The cost scales with viewport size and glass draw count. Intersecting surfaces and thick solids remain cases for visual evaluation. See the [Three.js transmission sampler](https://github.com/mrdoob/three.js/blob/r188/src/nodes/functions/PhysicalLightingModel.js#L63).
+
 Current defaults:
 
 | Keys | Values |

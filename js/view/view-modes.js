@@ -61,6 +61,7 @@ function refreshTransmittedGlassShadows(model = State.model) {
 
 window.addEventListener("dropview:model-cleared", () => {
   if (renderer.shadowMap.transmitted) refreshTransmittedGlassShadows(null);
+  setLayeredGlass(false);
 });
 
 function applyPreviewTuning() {
@@ -179,7 +180,7 @@ document.querySelectorAll("[data-mode]").forEach(button => {
 export function setViewMode(mode) {
   deactivatePhoto1();
   State.currentMode = mode;
-  setLayeredGlass(layeredGlass && mode === "original");
+  setLayeredGlass(layeredGlass && mode === "original", State.originalMaterials.values());
   blackBackButton.hidden = mode !== "renaissance";
   blackBackButton.disabled = !State.model;
   updateBlackBackground();
@@ -357,5 +358,5 @@ previewTuning = initWebGpuTuning(settings => {
   refreshTransmittedGlassShadows();
 }, enabled => {
   layeredGlass = enabled;
-  setLayeredGlass(enabled && State.currentMode === "original");
+  setLayeredGlass(enabled && State.currentMode === "original", State.originalMaterials.values());
 });

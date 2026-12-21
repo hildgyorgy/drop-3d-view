@@ -14,6 +14,8 @@ The r188 release removed WebGL Water2 and changed WebGPU Water2Mesh. Use the cur
 
 **2026-12-21.** Compare transmitted glass shadows in the debug ORIGINAL view before choosing a production policy. Clear architectural glazing can read well with the current shadow omission. Tinted glazing benefits from testing attenuation on the receiving surface. Use the r188 transmitted shadow map with an explicit material node and start the experiment off on every page load.
 
+**Layered glass in r188.** Keep a separate debug switch for overlapping panes. Reusing the stock transmission sampler with a fresh framebuffer capture per draw preserves the viewer's physical material parameters. Keep the experiment off by default because copy and mipmap costs grow with the number of draws and the image size.
+
 ## Native extension connection
 
 **Problem:** direct HTTPS-page → HTTP-loopback access is browser/permission dependent; asking architects to manage a separate server is poor UX. **Decision:** detect the companion extension and use Native Messaging with explicit native approval. The native relay may use its own loopback HTTP service; the web page does not. SAVE A RENDER SCENE remains the file-based alternative. Do not revive the retired direct HTTP selector from historical documentation.

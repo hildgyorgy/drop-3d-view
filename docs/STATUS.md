@@ -22,6 +22,8 @@
 
 - Debug WEBGPU TUNING includes **TRANSMITTED GLASS SHADOWS** for raster ORIGINAL. It starts off on each page load and compares the existing preview with a tint and transmission approximation using the r188 shadow map. Path-traced ARCH GLASS remains a separate experiment.
 
+- Debug raster ORIGINAL includes **LAYERED GLASS**, initially off. It refreshes the transmission background between glass draws so farther panes can appear behind nearer ones. This is separate from the transmitted shadow map.
+
 - Both URLs use the same WebGPU bundle. Debug keeps a persistent Wavefront/Megakernel choice, tuning and ARCH GLASS. The normal view uses built-in defaults.
 - Desktop Safari defaults to the 500,000-budget Megakernel and offers Wavefront at 750,000. Foreground native Safari 27.2 ran both kernels on one demo. Sustained performance and repeatability across scenes remain open. See [measurements](RENDERING.md#in-app-path-tracing).
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
@@ -44,6 +46,7 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-21, layered glass in r188** | Local production build, 160 logic checks and 12 WebKit smoke checks with a real adapter. Pixel comparisons confirmed that the rear pane became visible through the front pane with two double-sided panes of opposite winding. Checked both transmitted shadow settings and switching layered glass off again. The reported architectural model and native Safari remain unverified. |
 | **2026-12-21, transmitted glass shadows in r188** | Local production build, 160 logic checks and 11 WebKit smoke checks with a real adapter. An opaque mullion behind the tinted pane kept its floor shadow while nearby direct light picked up the pane's color. Turning the switch off restored the original output. The effect applies only in ORIGINAL. |
 | **2026-12-21, r188 WebGPU migration** | Local production build, 160 logic checks and 10 WebKit smoke checks with a real adapter. Covered startup failure without WebGPU, raster water and grass, Workbench glass and maps, both tracer kernels, BVH cancellation, recovery handoff and scene package framing. Native Safari, mobile and long-running stability remain open. |
 | **2026-12-13, WebGPU tracer 0.0.31 and BVH 0.10.1** | Rebuilt both public packages locally. Generated WebGL files were byte-identical. All 169 unit checks and 13 WebKit smoke checks passed with a required WebGPU adapter, including both kernels accumulating, live switching, BVH worker cancellation and the viewer's recovery flow. A Workbench UV1 checker texture on DEMO 2 was visible in the raster reference and in both traced images. Native Safari, Firefox and long-run stability were not checked. |

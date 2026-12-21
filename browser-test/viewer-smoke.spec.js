@@ -102,10 +102,11 @@ function layeredGlassFixture() {
     { min: [-3, -4, 0.6], max: [3, 4, 0.6], color: [0.65, 0.82, 1, 1] },
     { min: [-5, -4, -0.5], max: [5, 0, -0.5], color: [0.85, 0.08, 0.55, 1] }
   ];
-  const positions = new Float32Array(panes.flatMap(({ min, max }) => {
+  const positions = new Float32Array(panes.flatMap(({ min, max }, index) => {
     const bottomRight = [max[0], min[1], min[2]];
     const topLeft = [min[0], max[1], max[2]];
-    return [...min, ...bottomRight, ...max, ...min, ...max, ...topLeft];
+    const vertices = [min, bottomRight, max, min, max, topLeft];
+    return (index === 0 ? vertices.reverse() : vertices).flat();
   }));
   const document = {
     asset: { version: "2.0" },
@@ -115,6 +116,7 @@ function layeredGlassFixture() {
     nodes: panes.map((_, mesh) => ({ mesh })),
     meshes: panes.map((_, material) => ({ primitives: [{ attributes: { POSITION: material }, material }] })),
     materials: panes.map(({ color }) => ({
+      doubleSided: true,
       pbrMetallicRoughness: { baseColorFactor: color, metallicFactor: 0, roughnessFactor: 0.05 },
       extensions: { KHR_materials_transmission: { transmissionFactor: 1 } }
     })),
@@ -222,8 +224,9 @@ test.describe("WebGPU adapter available", () => {
     await expect(page.locator('[data-view="front"]')).toHaveAttribute("aria-pressed", "true");
     await page.locator(".webgpu-tuning summary").click();
     const layeredGlass = page.getByRole("checkbox", { name: "LAYERED GLASS" });
+    const glassShadows = page.getByRole("checkbox", { name: "TRANSMITTED GLASS SHADOWS" });
     await expect(layeredGlass).not.toBeChecked();
-    await expect(page.getByRole("checkbox", { name: "TRANSMITTED GLASS SHADOWS" })).not.toBeChecked();
+    await expect(glassShadows).not.toBeChecked();
 
     async function sample(path) {
       const screenshot = await page.screenshot({ clip: { x: 620, y: 315, width: 40, height: 170 }, path });
@@ -246,6 +249,9 @@ test.describe("WebGPU adapter available", () => {
     await expect.poll(async () => difference((await sample()).slice(4, 7), off.slice(4, 7))).toBeGreaterThan(35);
     const on = await sample(testInfo.outputPath("layered-glass-on.png"));
     expect(difference(on.slice(0, 3), off.slice(0, 3))).toBeLessThan(12);
+    await glassShadows.check();
+    await expect.poll(async () => difference((await sample()).slice(4, 7), off.slice(4, 7))).toBeGreaterThan(35);
+    await glassShadows.uncheck();
     await layeredGlass.uncheck();
     await expect.poll(async () => difference((await sample()).slice(4, 7), off.slice(4, 7))).toBeLessThan(12);
     expect(errors).toEqual([]);
