@@ -60,11 +60,11 @@ Debug WEBGPU TUNING exposes **GLASS BLUR**, 0–1, default **0.25**. Changes upd
 
 `js/view/webgpu-tuning.js` supplies the preview defaults. Debug exposes WEBGPU TUNING with SAVE, COPY JSON and RESET. Browser overrides use `drop-view-webgpu-tuning-v3`. Controls are disabled while path tracing and affect the local preview.
 
-**TRANSMITTED GLASS SHADOWS** is a debug comparison for raster ORIGINAL. It starts off on each page load and RESET turns it off. When enabled, physical glass participates in Three.js r188's transmitted shadow map. The approximation uses the pane's base color and transmission, including the corresponding textures, to tint and attenuate direct light along the original shadow direction. See the [Three.js shadow material API](https://threejs.org/docs/pages/NodeMaterial.html#castShadowNode).
+**TRANSMITTED GLASS SHADOWS** is always enabled in public raster ORIGINAL. The debug switch starts off on reload and RESET. When enabled, physical glass participates in Three.js r188's transmitted shadow map. The approximation uses the pane's base color and transmission, including the corresponding textures, to tint and attenuate direct light along the original shadow direction. See the [Three.js shadow material API](https://threejs.org/docs/pages/NodeMaterial.html#castShadowNode).
 
-The transmitted map stores the closest caster toward the sun. The debug renderer also captures opaque depth from the same sun camera, excluding the participating glass materials. Opaque depth limits the light reaching the receiver even where a pane overlaps a solid frame in projection. Both maps update on the sun's existing shadow invalidation schedule.
+The transmitted map stores the closest caster toward the sun. The renderer also captures opaque depth from the same sun camera, excluding the participating glass materials. Opaque depth limits the light reaching the receiver even where a pane overlaps a solid frame in projection. Both maps update on the sun's existing shadow invalidation schedule.
 
-**LAYERED GLASS** is a separate debug comparison for raster ORIGINAL. It starts off on reload and RESET. Three.js r188 normally samples a shared opaque background for transmission. The experiment refreshes that texture before each front transmission draw so a pane can show a farther pane already drawn in camera-depth order. Thin double-sided glass uses a single sorted draw to handle opposite face windings. The cost scales with viewport size and glass draw count. Intersecting surfaces and thick solids remain cases for visual evaluation. See the [Three.js transmission sampler](https://github.com/mrdoob/three.js/blob/r188/src/nodes/functions/PhysicalLightingModel.js#L63).
+**LAYERED GLASS** is always enabled in public raster ORIGINAL. The debug switch starts off on reload and RESET. Three.js r188 normally samples a shared opaque background for transmission. Layered glass refreshes that texture before each front transmission draw so a pane can show a farther pane already drawn in camera-depth order. Thin double-sided glass uses a single sorted draw to handle opposite face windings. The cost scales with viewport size and glass draw count. Intersecting surfaces and thick solids remain cases for visual evaluation. See the [Three.js transmission sampler](https://github.com/mrdoob/three.js/blob/r188/src/nodes/functions/PhysicalLightingModel.js#L63).
 
 Current defaults:
 
@@ -103,12 +103,12 @@ A `.dvrender` export captures a fresh scene for the companion renderer.
 
 ## Glass, workarounds and their limits
 
-The WebGPU path tracer uses roughness **0.01** for clear-glass materials marked by the exporter. It applies the value during synchronous material capture and immediately restores the authored roughness for preview and export. The setting is active at `?rendererDebug=1` and applies independently of ARCH GLASS. The temporary `glassRoughness` URL argument was retired after the comparison.
+The WebGPU path tracer uses roughness **0.01** for clear-glass materials marked by the exporter. It applies the value during synchronous material capture and immediately restores the authored roughness for preview and export. Both URLs use this roughness independently of ARCH GLASS.
 
 | Mechanism | Scope, reason and reconsideration |
 | --- | --- |
 | Physical thin glass | Keep transmission/IOR distinct from alpha coverage. Recognizable legacy alpha glass may be upgraded safely; cutout/texture transparency must not become glass indiscriminately. |
-| ARCH GLASS | Debug WebGPU tracer only, default OFF, no persistence. Entirely marked physical clear-glass meshes temporarily bypass shadow rays. After the async scene build, the adapter captures the flags in a synchronous transform update and immediately restores them. This is a lighting approximation without refractive/tinted shadow transport. |
+| ARCH GLASS | Always enabled in the public WebGPU tracer. The debug switch starts off on page load. Entirely marked physical clear-glass meshes temporarily bypass shadow rays. After the async scene build, the adapter captures the flags in a synchronous transform update and immediately restores them. This is a lighting approximation without refractive/tinted shadow transport. |
 | WINDOW LIGHTS | Optional, default off; explicit exporter emitter metadata creates approximate area lights. No claim that these reproduce Archicad's photometric lighting. |
 | HDR clear color | The tracer uses the page's neutral background. The WebGPU preview uses a separate HDR-scaled backdrop. Upstream fixed dark background quantization. HDR backdrop parity remains unmeasured. |
 

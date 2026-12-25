@@ -1,10 +1,11 @@
 # Current project status
 
-**Reviewed: 2026-12-21.** Application **2.0.0**. The local viewer uses WebGPU with Three.js **r188**, tracer **0.0.31** and BVH **0.10.1**. Publication and installed browser coverage are separate from the local build.
+**Reviewed: 2026-12-25.** Application **2.0.0**. The local viewer uses WebGPU with Three.js **r188**, tracer **0.0.31** and BVH **0.10.1**. Publication and installed browser coverage are separate from the local build.
 
 ## Implemented and established
 
 - WebGPU viewer: GLB open/drop, common demos, display styles, orbit/fly, perspective/parallel/orthogonal cameras, fit/point-centering, groups and sectioning.
+- Public views always use **TRANSMITTED GLASS SHADOWS** and **LAYERED GLASS** in raster ORIGINAL and **ARCH GLASS** for exporter-marked clear glazing in the WebGPU path tracer. All three switches are debug-only and start off there. See [glass rendering](RENDERING.md).
 - Standalone Workbench: applied material edits, clean glass conversion, source textures, dense editable map categories, DX normal conversion, separate/ARM AO, undo/reset and patched-copy GLB export. Demos are editable but cannot be saved; explicit owner policy can disable editing.
 - `.dvrender` flattened v1 export/open: current GLB, view/frame, targets, optional embedded HDRI and thumbnail. No old render station or sample accumulation transfer.
 - Extension/native companion client: automatic Safari/Chromium discovery, approval, chunked snapshots, frozen quality, safe retry, status/cancel/reveal. Render jobs execute in the companion project.
@@ -20,14 +21,10 @@
 
 - WebGPU raster preview: live **GLASS BLUR** slider in debug WEBGPU TUNING, 0–1, default **0.25**; SAVE/COPY JSON/RESET supported. Material/export data and path tracing unchanged.
 
-- Debug WEBGPU TUNING includes **TRANSMITTED GLASS SHADOWS** for raster ORIGINAL. It starts off on each page load and compares the existing preview with a tint and transmission approximation using the r188 shadow map. Path-traced ARCH GLASS remains a separate experiment.
-
-- Debug raster ORIGINAL includes **LAYERED GLASS**, initially off. It refreshes the transmission background between glass draws so farther panes can appear behind nearer ones. This is separate from the transmitted shadow map.
-
-- Both URLs use the same WebGPU bundle. Debug keeps a persistent Wavefront/Megakernel choice, tuning and ARCH GLASS. The normal view uses built-in defaults.
+- Both URLs use the same WebGPU bundle. Debug keeps a persistent Wavefront/Megakernel choice and live tuning. The normal view uses built-in defaults.
 - Desktop Safari defaults to the 500,000-budget Megakernel and offers Wavefront at 750,000. Foreground native Safari 27.2 ran both kernels on one demo. Sustained performance and repeatability across scenes remain open. See [measurements](RENDERING.md#in-app-path-tracing).
 - SHADOW STRENGTH 0–200% jointly affects model and ground; >100% is artistic. Extra darkening is excluded for non-tone-mapped/binary B&W output.
-- ARCH GLASS WebGPU debug toggle, default OFF; WINDOW LIGHTS optional/default OFF.
+- WINDOW LIGHTS is optional and defaults to off.
 - TAPE MEASURE: one 3D segment, no snapping, source-scale dependent, not exported/persisted across model changes or GPU recovery. Real mobile interaction needs further checking.
 - Website embed: same-origin host model → origin-checked viewer iframe, inline/fullscreen pilot; no hosted-model sharing service.
 
@@ -46,6 +43,7 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-25, public glass settings** | Local production build, 160 logic checks and 12 real-adapter WebKit smoke checks. Public raster captures confirmed tinted light, preserved opaque mullion coverage and visible overlapping panes. The public tracer accumulated samples with its debug controls hidden. Public ARCH GLASS image parity and native Safari remain unverified. |
 | **2026-12-21, layered glass in r188** | Local production build, 160 logic checks and 12 WebKit smoke checks with a real adapter. Pixel comparisons confirmed that the rear pane became visible through the front pane with two double-sided panes of opposite winding. Checked both transmitted shadow settings and switching layered glass off again. The reported architectural model and native Safari remain unverified. |
 | **2026-12-21, transmitted glass shadows in r188** | Local production build, 160 logic checks and 11 WebKit smoke checks with a real adapter. An opaque mullion behind the tinted pane kept its floor shadow while nearby direct light picked up the pane's color. Turning the switch off restored the original output. The effect applies only in ORIGINAL. |
 | **2026-12-21, r188 WebGPU migration** | Local production build, 160 logic checks and 10 WebKit smoke checks with a real adapter. Covered startup failure without WebGPU, raster water and grass, Workbench glass and maps, both tracer kernels, BVH cancellation, recovery handoff and scene package framing. Native Safari, mobile and long-running stability remain open. |

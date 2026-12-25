@@ -35,7 +35,7 @@ if (rendererDebug) {
     // The browser can block local storage. The picker still works for this page.
   }
 }
-let architecturalGlassEnabled = false;
+let architecturalGlassEnabled = !rendererDebug;
 let sampleGeneration = 0;
 let tracer = null;
 let environment = null;
@@ -65,8 +65,7 @@ function resetSampleCounts() {
 }
 
 function captureTracerScene(capture) {
-  return withArchitecturalGlass(State.model,
-    rendererDebug && architecturalGlassEnabled, capture);
+  return withArchitecturalGlass(State.model, architecturalGlassEnabled, capture);
 }
 
 function updateTracerMaterials() {
@@ -259,7 +258,7 @@ async function prepareTracerScene(current, token) {
   if (token !== activation) return;
   // Capture the override only after the async BVH build, before the next
   // sample. Export and raster always see the original mesh flags.
-  if (rendererDebug && architecturalGlassEnabled)
+  if (architecturalGlassEnabled)
     captureTracerScene(() => current.updateTransforms());
   captureTracerMaterials(current);
   preparing = false;

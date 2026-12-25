@@ -151,7 +151,7 @@ test.describe("WebGPU adapter available", () => {
     else test.skip(!adapter, "WebGPU adapter unavailable");
   });
 
-  test("debug transmitted glass shadows preserve an opaque mullion shadow", async ({ page }, testInfo) => {
+  test("transmitted glass shadows preserve an opaque mullion in debug and public views", async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
@@ -208,10 +208,22 @@ test.describe("WebGPU adapter available", () => {
     await expect.poll(async () => redPixels(await pixels())).toBeGreaterThan(100);
     await glassShadows.uncheck();
     await expect.poll(async () => redPixels(await pixels())).toBeLessThan(10);
+
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", glassShadowFixture());
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#orthoButton").click();
+    await page.locator('[data-view="top"]').click();
+    await expect(glassShadows).toHaveCount(0);
+    await expect.poll(async () => redPixels(await pixels())).toBeGreaterThan(100);
+    const publicView = await pixels(testInfo.outputPath("glass-shadows-public.png"));
+    expect(mullion.filter(i => [0, 1, 2].every(channel =>
+      Math.abs(off[i + channel] - publicView[i + channel]) < 8
+    )).length / mullion.length).toBeGreaterThan(0.9);
     expect(errors).toEqual([]);
   });
 
-  test("debug layered glass shows a rear pane through the front pane", async ({ page }, testInfo) => {
+  test("layered glass shows a rear pane through the front pane in debug and public views", async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
@@ -254,6 +266,14 @@ test.describe("WebGPU adapter available", () => {
     await glassShadows.uncheck();
     await layeredGlass.uncheck();
     await expect.poll(async () => difference((await sample()).slice(4, 7), off.slice(4, 7))).toBeLessThan(12);
+
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", layeredGlassFixture());
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#orthoButton").click();
+    await expect(layeredGlass).toHaveCount(0);
+    await expect.poll(async () => difference((await sample()).slice(4, 7), off.slice(4, 7))).toBeGreaterThan(35);
+    await sample(testInfo.outputPath("layered-glass-public.png"));
     expect(errors).toEqual([]);
   });
 
@@ -813,6 +833,7 @@ test.describe("WebGPU adapter available", () => {
       { timeout: 60_000 }
     );
     await expect(page.locator("#photo1Button")).not.toHaveAttribute("aria-busy", "true");
+    await expect(page.locator("#architecturalGlassButton")).toBeHidden();
     await expectVisibleCanvas(page);
     expect(errors).toEqual([]);
   });

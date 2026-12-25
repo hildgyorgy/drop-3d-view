@@ -12,9 +12,7 @@ Reconciled 2026-12-04 from current source, existing documentation and explicit p
 
 The r188 release removed WebGL Water2 and changed WebGPU Water2Mesh. Use the current add-on with the viewer's connected-plane selection and depth-weighted refraction. Keep Safari's established Megakernel default and carry debug experiments forward independently of the migration. See [release notes](https://github.com/mrdoob/three.js/releases/tag/r188).
 
-**2026-12-21.** Compare transmitted glass shadows in the debug ORIGINAL view before choosing a production policy. Clear architectural glazing can read well with the current shadow omission. Tinted glazing benefits from testing attenuation on the receiving surface. Use the r188 transmitted shadow map with an explicit material node and start the experiment off on every page load.
-
-**Layered glass in r188.** Keep a separate debug switch for overlapping panes. Reusing the stock transmission sampler with a fresh framebuffer capture per draw preserves the viewer's physical material parameters. Keep the experiment off by default because copy and mipmap costs grow with the number of draws and the image size.
+**2026-12-25.** Keep transmitted glass shadows and layered glass enabled in public raster ORIGINAL because architectural models often contain tinted and overlapping panes. Keep the existing ARCH GLASS bypass enabled in the public tracer for exporter-marked clear glazing. All three debug switches start off for comparison. The raster implementation uses the r188 transmitted shadow map and refreshes the stock transmission sampler between glass draws. Copy and mipmap costs grow with draw count and viewport size.
 
 ## Native extension connection
 
@@ -64,7 +62,7 @@ The first GROUND SHADOW control affected only the empty floor and missed the arc
 
 ## Glass lighting experiments remain separate
 
-GLASS LIGHT's emissive windows could glow white and converge noisily; it remains hidden/off. ARCH GLASS is an opt-in WebGPU shadow-ray bypass, not a physical glass-transport fix. WINDOW LIGHTS is an explicit area-light approximation from exporter metadata. None establishes general refractive caustics or equality with Cycles. Retire a workaround only after verifying the replacement on the pinned/proposed engine and representative scenes.
+GLASS LIGHT's emissive windows could glow white and converge noisily. It remains hidden/off. ARCH GLASS uses a WebGPU shadow-ray bypass to approximate clear architectural glazing. WINDOW LIGHTS is an explicit area-light approximation from exporter metadata. Retire a workaround only after verifying the replacement on the pinned/proposed engine and representative scenes.
 
 ## WebGPU glass clarity
 
