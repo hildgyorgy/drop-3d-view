@@ -31,7 +31,7 @@
         document.documentElement.classList.add("safari-contrast-fallback");
       }
     </script>
-    <link rel="stylesheet" href="css/style.css?v=webgpu-r188" />
+    <link rel="stylesheet" href="css/style.css?v=sun-dome" />
     <!-- Adaptive overlay labels; remove this link to disable (see README). -->
     <link rel="stylesheet" href="css/adaptive-contrast.css?v=glass-light-test" />
   </head>
@@ -94,6 +94,9 @@
                   </button>
                   <button id="blenderRenderEntry" class="about-workbench" type="button" aria-pressed="false" aria-controls="blenderRenderPanel" hidden>
                     RENDER WITH BLENDER
+                  </button>
+                  <button id="sunStudyButton" class="about-workbench" type="button" aria-pressed="false" aria-controls="sunStudyPanel" disabled>
+                    SUN STUDY
                   </button>
                 </div>
                 <div id="pathTracerKernelPicker" class="renderer-picker" hidden>
@@ -468,7 +471,7 @@
     </div>
     <script>
       if (location.port !== "8001") {
-        window.__DROP_VIEW_RENDERER_PACKAGE__ = "renderers/webgpu/main.js?v=public-glass";
+        window.__DROP_VIEW_RENDERER_PACKAGE__ = "renderers/webgpu/main.js?v=sun-dome-hours";
       }
     </script>
     <dialog id="filePanel" class="file-panel" aria-labelledby="filePanelTitle">
@@ -545,6 +548,48 @@
           <p id="renderBridgeStatus" role="status" aria-live="polite"></p>
         </section>
       </div>
+    </dialog>
+    <dialog id="sunStudyPanel" class="file-panel sun-study" aria-labelledby="sunStudyTitle">
+      <header>
+        <h2 id="sunStudyTitle">SUN STUDY</h2>
+        <button type="button" id="sunStudyClose" data-close aria-label="Close sun study">X</button>
+      </header>
+      <div class="sun-study-clock">
+        <button type="button" id="sunStudyPlay" aria-label="Play daylight" title="Play daylight">▶</button>
+        <input type="range" id="sunStudyMinute" aria-label="Time of day" min="0" max="1439" value="720" />
+        <output id="sunStudyTime" for="sunStudyMinute" aria-live="off">12:00</output>
+      </div>
+      <output id="sunStudyAngles" class="sun-study-angles" aria-live="off"></output>
+      <div class="sun-study-dates">
+        <label for="sunStudyDate">DATE</label>
+        <input type="date" id="sunStudyDate" min="1900-01-01" max="2100-12-31" required />
+      </div>
+      <div class="sun-study-seasons" aria-label="Seasonal reference dates" role="group">
+        <button type="button" data-sun-date="03-21">MAR 21</button>
+        <button type="button" data-sun-date="06-21">JUN 21</button>
+        <button type="button" data-sun-date="09-21">SEP 21</button>
+        <button type="button" data-sun-date="12-21">DEC 21</button>
+      </div>
+      <details class="sun-study-site">
+        <summary>SITE &amp; ORIENTATION</summary>
+        <form class="sun-study-search" role="search" aria-label="Find a town or city">
+          <label for="sunStudyPlace">TOWN OR CITY</label>
+          <div class="sun-study-search-row">
+            <input id="sunStudyPlace" type="search" minlength="2" maxlength="80" autocomplete="off" required />
+            <button type="submit">FIND</button>
+          </div>
+          <select id="sunStudyPlaces" aria-label="Choose a town or city" hidden></select>
+          <p id="sunStudyPlaceStatus" role="status"></p>
+        </form>
+        <div class="sun-study-coordinates">
+          <label>LATITUDE <input type="number" id="sunStudyLat" min="-90" max="90" step="any" value="47.4979" required /></label>
+          <label>LONGITUDE <input type="number" id="sunStudyLon" min="-180" max="180" step="any" value="19.0402" required /></label>
+          <label>UTC OFFSET <input type="number" id="sunStudyOffset" min="-12" max="14" step="any" value="1" required /></label>
+          <label>MODEL NORTH ° <input type="number" id="sunStudyNorth" min="0" max="360" step="any" value="0" required /></label>
+        </div>
+        <p>Drag the base circle to turn north. Enter an offset manually to override the selected place’s time zone.</p>
+        <p class="sun-study-credit">Places from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+      </details>
     </dialog>
     <script type="module" src="js/core/renderer-bootstrap.js?v=webgpu-r188"></script>
   </body>

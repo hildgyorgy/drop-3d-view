@@ -101,6 +101,18 @@ The native kernel comparison was short and used one model. Keep Safari's megaker
 
 A `.dvrender` export captures a fresh scene for the companion renderer.
 
+## Sun study
+
+Open **i → SUN STUDY** after loading a model. The dome shares the model camera in perspective, axonometric and orthographic views. Its black base circle is centered on the model bounds and has twice the diameter of the circle enclosing the projected model. Instanced or deformed content uses the enclosing bounds. The light-gray grid uses 1.5 CSS pixel strokes and marks altitudes every 15° through 75°. Drag the base ring to rotate north, the sun paths and the light together. Drag the yellow marker along the selected black daytime path or click one of its whole-hour dots to update the time slider and raster shadows. Direct sun turns off below the geometric horizon. Existing scene geometry, materials and shadow settings determine the shadow image.
+
+The seasonal presets use March 21, June 21, September 21 and December 21. The spring and autumn presets share one background equinox guide. The selected date controls the computed path, marker and light.
+
+Under **SITE & ORIENTATION**, find a town or city to fill in coordinates and use the civil time zone's offset at local noon on the selected date. You can also enter coordinates and UTC offset manually. Enter a manual offset for a study across an intraday clock change. Fields start with a Budapest example at UTC+1. Numeric model north runs clockwise from world −Z toward +X. The solar preview uses fractional-year equations and a flat geometric horizon. It displays geometric sun and shade. See [NOAA solar equations](https://www.gml.noaa.gov/grad/solcalc/solareqns.PDF).
+
+Closing the panel, adjusting the manual sun controls, replacing the model, starting the path tracer or exporting a render scene restores normal lighting. The study inputs are session-only. The ordinary sun sliders supply portable view state and render inputs.
+
+Place search loads the same-origin `assets/sun-study-places.json` only on the first search. The catalogue contains 41,794 locations derived from GeoNames' global `cities15000` and Hungary `HU` extracts dated 2026-12-25, with first-level region names from `admin1CodesASCII.txt`. Data is filtered to populated places, deduplicated by GeoNames ID and reduced to name, country, region, rounded coordinates and IANA zone. Rebuild with `node tools/build-sun-study-places.mjs cities15000.txt HU.txt admin1CodesASCII.txt`. [GeoNames downloads and attribution](https://www.geonames.org/export/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## Glass, workarounds and their limits
 
 The WebGPU path tracer uses roughness **0.01** for clear-glass materials marked by the exporter. It applies the value during synchronous material capture and immediately restores the authored roughness for preview and export. Both URLs use this roughness independently of ARCH GLASS.

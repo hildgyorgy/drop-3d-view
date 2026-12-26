@@ -183,6 +183,7 @@ function restorePreview() {
 
 async function activate() {
   if (State.pathTracerActive || !State.model || State.sectionEnabled) return;
+  window.dispatchEvent(new Event("dropview:sun-study-stop"));
   if (State.currentMode !== "original") document.querySelector('[data-mode="original"]')?.click();
   preparing = true;
   paused = false;

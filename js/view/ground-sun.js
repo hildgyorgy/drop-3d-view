@@ -76,9 +76,31 @@ export function getSunDirectionFromControls() {
 }
 
 export function configureSun() {
+  placeSun(getSunDirectionFromControls());
+}
+
+let previewSunVisibility;
+
+export function previewStudySun(azimuth, altitude) {
+  previewSunVisibility ??= sun.visible;
+  sun.visible = altitude > 0;
+  const bearing = THREE.MathUtils.degToRad(azimuth);
+  const elevation = THREE.MathUtils.degToRad(altitude);
+  const horizontal = Math.cos(elevation);
+  placeSun(new THREE.Vector3(Math.sin(bearing) * horizontal, Math.sin(elevation),
+    -Math.cos(bearing) * horizontal));
+}
+
+export function restoreStudySun() {
+  if (previewSunVisibility === undefined) return;
+  sun.visible = previewSunVisibility;
+  previewSunVisibility = undefined;
+  configureSun();
+}
+
+function placeSun(direction) {
   if (!State.model) return;
 
-  const direction = getSunDirectionFromControls();
   const radius = State.maxModelSize * 3;
   sun.position.copy(State.modelCenter).addScaledVector(direction, radius);
   sun.target.position.copy(State.modelCenter);

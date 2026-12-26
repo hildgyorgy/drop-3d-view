@@ -1178,3 +1178,77 @@ body.dragging .drop-title {
   :root { --tool-panel-width: 330px; --tool-panel-top: 155px; --tool-panel-height: calc(100dvh - 175px); }
   .file-panel { width: min(var(--tool-panel-width), calc(100vw - 24px)); padding: 16px; }
 }
+
+#sunStudyPanel {
+  height: auto;
+  max-height: min(620px, calc(100dvh - 2 * var(--edge)));
+  color-scheme: light;
+}
+
+@media (min-width: 900px) {
+  #sunStudyPanel {
+    inset: 50% auto auto var(--edge);
+    transform: translateY(-50%);
+  }
+}
+
+.sun-study-clock,
+.sun-study-dates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+canvas.sun-dome-rim { cursor: grab; }
+canvas.sun-dome-dragging { cursor: grabbing; }
+.sun-study-clock { margin-top: 12px; }
+
+#sunStudyPlay { min-width: 32px; }
+#sunStudyMinute { flex: 1; min-width: 0; accent-color: var(--red); }
+#sunStudyTime { font-weight: bold; }
+.sun-study-angles { display: block; margin: 5px 0 11px; letter-spacing: .04em; }
+
+.sun-study-seasons,
+.sun-study-coordinates {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 7px;
+}
+
+.sun-study .sun-study-seasons button {
+  color: inherit;
+  font-size: 10px;
+  letter-spacing: 0;
+  border-bottom: 1px solid #ccc8;
+}
+
+.sun-study .sun-study-seasons button[aria-pressed="true"] {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.sun-study-coordinates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sun-study-site { margin-top: 10px; }
+.sun-study-site summary { cursor: pointer; }
+.sun-study-site p { letter-spacing: .03em; }
+
+.sun-study input:not([type="range"]), .sun-study select {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 28px;
+  border: 1px solid #fff;
+  border-radius: 14px;
+  background: #ffffff42;
+  color: inherit;
+  padding: 3px 8px;
+  font: 12px var(--mono);
+}
+
+.sun-study-coordinates input { width: 100%; }
+.sun-study-search { margin-top: 8px; }
+.sun-study-search-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.sun-study-search-row input { flex: 1; }
+.sun-study-search select { width: 100%; margin-top: 4px; }
+.sun-study .sun-study-credit a { padding: 0; font: inherit; letter-spacing: inherit; }

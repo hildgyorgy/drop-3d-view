@@ -13,6 +13,8 @@
 
 ## Implemented but experimental / bounded
 
+- **SUN STUDY** is the fourth experimental tool under **i**. The model viewport displays a 3D solar dome with a base ring twice the diameter of the circle enclosing the footprint. Drag the ring to rotate model north or the sun marker to change the time and shadows. The nonmodal panel sets the site, date and time and plays the daylight hours. City search uses a local GeoNames catalogue. See [sun study](RENDERING.md#sun-study).
+
 - Workbench WATER previews one active connected planar patch in raster ORIGINAL. The preview uses r188 Water2Mesh with gentle, varying ripples. UNDO and REMOVE WATER are reversible. The selected plane persists as GLB metadata in saved copies and `.dvrender` snapshots. Path tracing and Cycles use the underlying geometry and material.
 
 - Workbench GRASS previews every mesh sharing the selected GLB material in raster ORIGINAL. It adds procedural colour and blades with adjustable density (0×–10×, default 1×), width and height. It is reversible and session-only.
@@ -43,6 +45,8 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-25, 3D solar dome and place search** | Local production build, 164 logic checks and 13 WebKit smoke checks with a real adapter. The demo showed the dome in perspective and top view. Dragging the base moved the red north arrow and numeric bearing. Searching for Pécs without accents populated the coordinates and switched between UTC+2 and UTC+1 on the seasonal dates. Native Safari and touch dragging remain unverified. |
+| **2026-12-25, SUN STUDY** | Local production build, 163 logic checks and 13 WebKit smoke checks with a real adapter. The demo confirmed the fourth menu entry, nonmodal panel, both projections, daylight playback and the raster lighting change below the horizon. Native Safari and mobile remain unverified. |
 | **2026-12-25, public glass settings** | Local production build, 160 logic checks and 12 real-adapter WebKit smoke checks. Public raster captures confirmed tinted light, preserved opaque mullion coverage and visible overlapping panes. The public tracer accumulated samples with its debug controls hidden. Public ARCH GLASS image parity and native Safari remain unverified. |
 | **2026-12-21, layered glass in r188** | Local production build, 160 logic checks and 12 WebKit smoke checks with a real adapter. Pixel comparisons confirmed that the rear pane became visible through the front pane with two double-sided panes of opposite winding. Checked both transmitted shadow settings and switching layered glass off again. The reported architectural model and native Safari remain unverified. |
 | **2026-12-21, transmitted glass shadows in r188** | Local production build, 160 logic checks and 11 WebKit smoke checks with a real adapter. An opaque mullion behind the tinted pane kept its floor shadow while nearby direct light picked up the pane's color. Turning the switch off restored the original output. The effect applies only in ORIGINAL. |

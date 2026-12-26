@@ -24,6 +24,7 @@ import { updateAdaptiveContrast } from "./ui/adaptive-contrast.js?v=glass-light-
 import { bindNavigationCanvas, updateNavigation } from "./view/navigation.js";
 import { bindFocusCanvas } from "./view/focus.js";
 import { getPhoto1Stats, renderPhoto1, resizePhoto1 } from "./view/photo1.js";
+import { isSunDomeDragging, renderSunDome } from "./view/sun-dome.js";
 import { openFile } from "./model/load.js";
 import { isRenderPackageFile, resolveComparisonModelUrl } from "./model/file-format.js";
 import { captureCurrentViewSession, restoreCurrentViewSession } from "./core/session-runtime.js";
@@ -51,6 +52,7 @@ import "./view/view-modes.js";
 import "./view/show-all.js";
 import "./ui/group-filter.js";
 import "./ui/panel.js?v=about-sheet";
+import "./ui/sun-study.js";
 
 /* ======================================================
    RESIZE
@@ -86,11 +88,11 @@ function animate(time) {
 
   // OrbitControls damping changes the camera for several frames after the
   // pointer stops. A progressive render needs a perfectly fixed camera.
-  if (!State.pathTracerActive && !measurements?.isMeasurementDragging())
+  if (!State.pathTracerActive && !measurements?.isMeasurementDragging() && !isSunDomeDragging())
     State.controls.update();
 
   if (!renderPhoto1() && !materialWorkbench?.renderWorkbenchSurfaces())
-    renderer.render(scene, State.camera);
+    renderSunDome(() => renderer.render(scene, State.camera));
 
   updatePerformanceStats(time, getPhoto1Stats());
   updateAdaptiveContrast(time);
@@ -213,6 +215,7 @@ function bindRenderSnapshotControls() {
     exporting = true;
     update();
     try {
+      window.dispatchEvent(new Event("dropview:sun-study-stop"));
       renderer.render(scene, State.camera);
       const thumbnail = captureRenderThumbnail(renderer.domElement);
       const viewSession = captureCurrentViewSession();

@@ -277,6 +277,126 @@ test.describe("WebGPU adapter available", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the fourth experimental tool opens a nonmodal sun study and moves the raster sunlight", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    const about = page.getByRole("button", { name: "About Drop & View" });
+    await about.click();
+    const tools = page.locator("#aboutMenu .about-experiments button");
+    await expect(tools).toHaveText(["MATERIAL WORKBENCH", "TAPE MEASURE", "RENDER WITH BLENDER", "SUN STUDY"]);
+    await tools.last().click();
+    const panel = page.getByRole("dialog", { name: "SUN STUDY" });
+    await expect(panel).toBeVisible();
+    await expect(page.locator("#aboutMenu")).toBeHidden();
+    expect(await panel.evaluate(dialog => dialog.matches(":modal"))).toBe(false);
+    await panel.getByRole("button", { name: "JUN 21" }).click();
+    await expect(panel.getByRole("button", { name: "JUN 21" })).toHaveAttribute("aria-pressed", "true");
+    const slider = panel.getByRole("slider", { name: "Time of day" });
+    const angles = panel.locator("#sunStudyAngles");
+    await expect(angles).toHaveText(/AZ .*ALT 6[0-9]/);
+    await expect(panel.locator("canvas")).toHaveCount(0);
+    const clip = { x: 830, y: 240, width: 215, height: 300 };
+    const daylight = await page.screenshot({ clip });
+    await page.screenshot({ path: testInfo.outputPath("sun-study-day.png") });
+    await slider.press("Home");
+    await expect(angles).toHaveText(/BELOW HORIZON/);
+    await expect.poll(async () => (await page.screenshot({ clip })).equals(daylight)).toBe(false);
+    await panel.getByRole("button", { name: "Play daylight" }).click();
+    await expect(angles).toHaveText(/AZ .*ALT/);
+    await panel.getByRole("button", { name: "Pause daylight" }).click();
+    await panel.getByText("SITE & ORIENTATION").click();
+    await panel.getByRole("searchbox", { name: "TOWN OR CITY" }).fill("pecs");
+    await panel.getByRole("button", { name: "FIND" }).click();
+    const matches = panel.getByRole("combobox", { name: "Choose a town or city" });
+    await expect(matches.locator("option").filter({ hasText: /Pécs ·.*HU/ })).toHaveCount(1);
+    await matches.selectOption({ label: await matches.locator("option").filter({ hasText: /Pécs ·.*HU/ }).textContent() });
+    await expect(panel.getByLabel("LATITUDE")).toHaveValue(/^46\./);
+    await expect(panel.getByLabel("UTC OFFSET")).toHaveValue("2");
+    await panel.getByRole("button", { name: "DEC 21" }).click();
+    await expect(panel.getByLabel("UTC OFFSET")).toHaveValue("1");
+    await page.locator("#orthoButton").click();
+    await page.locator('[data-view="top"]').click();
+    await expect(page.locator('[data-view="top"]')).toHaveAttribute("aria-pressed", "true");
+    const viewport = page.viewportSize();
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.wheel(0, 1700);
+    const rimClip = { x: 405, y: 49, width: 470, height: 551 };
+    const findMarker = async (target, clip = rimClip) => {
+      const capture = await page.screenshot({ clip });
+      return page.evaluate(async ({ base64, clip, target }) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(clip.width, clip.height);
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+        let count = 0, x = 0, y = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (target === "sun") {
+            if (data[i] < 210 || data[i + 1] < 145 || data[i + 2] > 100) continue;
+          } else if (target.some((channel, index) => Math.abs(data[i + index] - channel) > 16)) continue;
+          count++;
+          x += i / 4 % canvas.width;
+          y += Math.floor(i / 4 / canvas.width);
+        }
+        return count > 4 ? { x: clip.x + x / count, y: clip.y + y / count } : null;
+      }, { base64: capture.toString("base64"), clip, target });
+    };
+    const northArrow = () => findMarker([245, 34, 11]);
+    await expect.poll(northArrow).not.toBeNull();
+    const before = await northArrow();
+    const radius = (viewport.height / 2 - before.y) / 0.96;
+    const rimX = viewport.width / 2 + radius;
+    const rimY = viewport.height / 2;
+    await page.mouse.move(rimX, rimY);
+    await expect(page.locator("canvas.sun-dome-rim")).toHaveCount(1);
+    await page.mouse.down();
+    await page.mouse.move(rimX - 100, rimY + 100, { steps: 10 });
+    await page.mouse.up();
+    await expect(panel.getByLabel("MODEL NORTH °")).not.toHaveValue("0");
+    await expect.poll(async () => Math.abs((await northArrow())?.x - before.x)).toBeGreaterThan(30);
+    await page.screenshot({ path: testInfo.outputPath("sun-study-top.png") });
+    for (const [label, day] of [["MAR 21", "03-21"], ["SEP 21", "09-21"]]) {
+      await panel.getByRole("button", { name: label }).click();
+      await expect(panel.locator("#sunStudyDate")).toHaveValue(new RegExp(`-${day}$`));
+    }
+    await panel.getByRole("button", { name: "JUN 21" }).click();
+    const setStudyMinute = value => slider.evaluate((input, value) => {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, value);
+    const sunMarker = () => findMarker("sun", { x: 550, y: 440, width: 185, height: 110 });
+    await setStudyMinute("660");
+    await expect.poll(sunMarker).not.toBeNull();
+    const elevenOClock = await sunMarker();
+    await setStudyMinute("720");
+    await expect.poll(async () => Math.abs((await sunMarker())?.x - elevenOClock.x)).toBeGreaterThan(15);
+    await expect.poll(sunMarker).not.toBeNull();
+    const start = await sunMarker();
+    const modelClip = { x: 585, y: 330, width: 110, height: 60 };
+    const beforeDrag = await page.screenshot({ clip: modelClip });
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await expect(page.locator("canvas.sun-dome-dragging")).toHaveCount(1);
+    await page.mouse.move(start.x + 95, start.y, { steps: 10 });
+    await expect(slider).not.toHaveValue("720");
+    await page.mouse.up();
+    await expect.poll(async () => (await page.screenshot({ clip: modelClip })).equals(beforeDrag)).toBe(false);
+    await page.screenshot({ path: testInfo.outputPath("sun-study-drag.png") });
+    await setStudyMinute("720");
+    await expect.poll(async () => Math.abs((await sunMarker())?.x - elevenOClock.x)).toBeGreaterThan(15);
+    await page.mouse.click(elevenOClock.x, elevenOClock.y);
+    await expect(slider).toHaveValue("660");
+    await expect(panel.locator("#sunStudyTime")).toHaveText("11:00");
+    await expect.poll(async () => Math.abs((await sunMarker())?.x - elevenOClock.x)).toBeLessThan(3);
+    await expect.poll(async () => (await page.screenshot({ clip: modelClip })).equals(beforeDrag)).toBe(false);
+    await page.screenshot({ path: testInfo.outputPath("sun-study-hour.png") });
+    await panel.getByRole("button", { name: "Close sun study" }).press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(about).toBeFocused();
+  });
+
   test(`Workbench previews and removes geometric grass`, async ({ page }, testInfo) => {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));

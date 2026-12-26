@@ -14,6 +14,10 @@ The r188 release removed WebGL Water2 and changed WebGPU Water2Mesh. Use the cur
 
 **2026-12-25.** Keep transmitted glass shadows and layered glass enabled in public raster ORIGINAL because architectural models often contain tinted and overlapping panes. Keep the existing ARCH GLASS bypass enabled in the public tracer for exporter-marked clear glazing. All three debug switches start off for comparison. The raster implementation uses the r188 transmitted shadow map and refreshes the stock transmission sampler between glass draws. Copy and mipmap costs grow with draw count and viewport size.
 
+## Sun study
+
+**2026-12-25.** Use a nonmodal experimental panel for interactive geometric sun and shade studies. Draw the dome in world space with the model camera and use a temporary raster light override. Rotating the rim applies the same north offset to the arrow, sun paths and light. Bundle a lazily loaded GeoNames catalogue for browser-side place search without a live geocoder or account. Keep manual coordinates and UTC offset for sites outside the catalogue.
+
 ## Native extension connection
 
 **Problem:** direct HTTPS-page → HTTP-loopback access is browser/permission dependent; asking architects to manage a separate server is poor UX. **Decision:** detect the companion extension and use Native Messaging with explicit native approval. The native relay may use its own loopback HTTP service; the web page does not. SAVE A RENDER SCENE remains the file-based alternative. Do not revive the retired direct HTTP selector from historical documentation.
