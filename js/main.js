@@ -52,7 +52,7 @@ import "./view/view-modes.js";
 import "./view/show-all.js";
 import "./ui/group-filter.js";
 import "./ui/panel.js?v=about-sheet";
-import "./ui/sun-study.js";
+import { updateSunStudyPlayback } from "./ui/sun-study.js";
 
 /* ======================================================
    RESIZE
@@ -85,6 +85,7 @@ viewportObserver?.observe(document.documentElement);
 
 function animate(time) {
   updateNavigation(time);
+  updateSunStudyPlayback(time);
 
   // OrbitControls damping changes the camera for several frames after the
   // pointer stops. A progressive render needs a perfectly fixed camera.

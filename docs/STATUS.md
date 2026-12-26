@@ -13,7 +13,7 @@
 
 ## Implemented but experimental / bounded
 
-- **SUN STUDY** is the fourth experimental tool under **i**. The model viewport displays a 3D solar dome with a base ring twice the diameter of the circle enclosing the footprint. Drag the ring to rotate model north or the sun marker to change the time and shadows. The nonmodal panel sets the site, date and time and plays the daylight hours. City search uses a local GeoNames catalogue. See [sun study](RENDERING.md#sun-study).
+- **SUN STUDY** is the fourth experimental tool under **i**. It opens in HIDDEN with the 3D dome framed. Drag the base ring to rotate model north or the sun marker to change the time and shadows. Hover an hourly dot to read its time and click to jump to it. The panel sets the site, date and time and animates the daylight hours. City search uses a local GeoNames catalogue. See [sun study](RENDERING.md#sun-study).
 
 - Workbench WATER previews one active connected planar patch in raster ORIGINAL. The preview uses r188 Water2Mesh with gentle, varying ripples. UNDO and REMOVE WATER are reversible. The selected plane persists as GLB metadata in saved copies and `.dvrender` snapshots. Path tracing and Cycles use the underlying geometry and material.
 

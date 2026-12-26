@@ -4,6 +4,8 @@ import { previewStudySun, restoreStudySun } from "../view/ground-sun.js";
 import { solarPath, solarPosition } from "../view/solar-position.js";
 import { bindSunDome, hideSunDome, setSunDomePaths, setSunDomePosition, showSunDome } from "../view/sun-dome.js";
 import { offsetForDate, searchPlaces } from "./sun-study-places.js";
+import { setViewMode } from "../view/view-modes.js";
+import { animateZoomToFrame } from "../view/show-all.js";
 
 const launch = document.querySelector("#sunStudyButton");
 const about = document.querySelector("#aboutButton");
@@ -25,7 +27,8 @@ const placeResults = document.querySelector("#sunStudyPlaces");
 const placeStatus = document.querySelector("#sunStudyPlaceStatus");
 let path = [];
 let site;
-let timer = null;
+let playback = null;
+let stopOpeningZoom;
 let selectedZone;
 let results = [];
 let searchGeneration = 0;
@@ -37,10 +40,12 @@ function timeLabel(value) {
   return `${hours}:${String(value % 60).padStart(2, "0")}`;
 }
 
-function updateTime() {
-  const value = Number(minute.value);
-  time.value = timeLabel(value);
-  minute.setAttribute("aria-valuetext", time.value);
+function updateTime(value = Number(minute.value)) {
+  const label = timeLabel(Number(minute.value));
+  if (time.value !== label || !minute.hasAttribute("aria-valuetext")) {
+    time.value = label;
+    minute.setAttribute("aria-valuetext", label);
+  }
   const position = site ? solarPosition(date.value, value, site) : null;
   setSunDomePosition(position, north.valueAsNumber || 0);
   if (!position) return;
@@ -53,8 +58,7 @@ function updateTime() {
 }
 
 function pause() {
-  clearInterval(timer);
-  timer = null;
+  playback = null;
   play.textContent = "▶";
   play.setAttribute("aria-label", "Play daylight");
   play.title = "Play daylight";
@@ -92,29 +96,44 @@ function updateSite() {
 }
 
 function seek(value) {
-  minute.value = String(value);
-  updateTime();
+  const displayedMinute = String(Math.round(value));
+  if (minute.value !== displayedMinute) minute.value = displayedMinute;
+  updateTime(value);
 }
 
 play.addEventListener("click", () => {
-  if (timer !== null) {
+  if (playback) {
     pause();
     return;
   }
-  const daylight = path.filter(sample => sample.altitude > 0 && sample.minute < 1440);
+  const daylight = path.filter(sample => sample.altitude > 0 && sample.minute < 1440)
+    .map(sample => sample.minute);
   if (!daylight.length) return;
-  let index = daylight.findIndex(sample => sample.minute >= Number(minute.value));
+  const currentMinute = Number(minute.value);
+  let index = daylight.findIndex(value => value >= currentMinute);
   if (index < 0 || index === daylight.length - 1) index = 0;
-  seek(daylight[index].minute);
+  const previous = daylight[index - 1];
+  if (currentMinute > previous && daylight[index] - previous <= 5)
+    index -= (daylight[index] - currentMinute) / 5;
   play.textContent = "Ⅱ";
   play.setAttribute("aria-label", "Pause daylight");
   play.title = "Pause daylight";
-  timer = setInterval(() => {
-    index = Math.min(index + 2, daylight.length - 1);
-    seek(daylight[index].minute);
-    if (index === daylight.length - 1) pause();
-  }, 160);
+  playback = { daylight, index, started: performance.now() };
 });
+
+// Five-minute samples define the daylight intervals. Evaluate the sun at
+// fractional minutes between them on each renderer frame.
+export function updateSunStudyPlayback(now) {
+  if (!playback) return;
+  const { daylight, index, started } = playback;
+  const last = daylight.length - 1;
+  const progress = Math.min(last, index + Math.max(0, now - started) / 80);
+  const sample = Math.floor(progress);
+  const current = daylight[sample];
+  const next = daylight[sample + 1];
+  seek(next - current <= 5 ? current + (next - current) * (progress - sample) : current);
+  if (progress === last) pause();
+}
 
 minute.addEventListener("input", () => {
   pause();
@@ -210,6 +229,8 @@ function syncAvailability() {
 
 function closeStudy(restoreFocus = false) {
   if (!panel.open) return;
+  stopOpeningZoom?.();
+  stopOpeningZoom = undefined;
   pause();
   hideSunDome();
   clearPlaceResults();
@@ -227,7 +248,12 @@ launch.addEventListener("click", () => {
   }
   if (about.getAttribute("aria-expanded") === "true") about.click();
   panel.show();
-  showSunDome();
+  setViewMode("hidden");
+  const panelEdge = panel.getBoundingClientRect().right;
+  const usableWidth = panelEdge < window.innerWidth / 2
+    ? Math.max(0.45, 1 - 2 * (panelEdge + 10) / window.innerWidth)
+    : 1;
+  stopOpeningZoom = animateZoomToFrame(showSunDome(), usableWidth, 270);
   launch.setAttribute("aria-pressed", "true");
   updateSite();
   close.focus();

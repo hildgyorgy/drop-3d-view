@@ -288,6 +288,7 @@ test.describe("WebGPU adapter available", () => {
     await tools.last().click();
     const panel = page.getByRole("dialog", { name: "SUN STUDY" });
     await expect(panel).toBeVisible();
+    await expect(page.locator('[data-mode="hidden"]')).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#aboutMenu")).toBeHidden();
     expect(await panel.evaluate(dialog => dialog.matches(":modal"))).toBe(false);
     await panel.getByRole("button", { name: "JUN 21" }).click();
@@ -296,7 +297,7 @@ test.describe("WebGPU adapter available", () => {
     const angles = panel.locator("#sunStudyAngles");
     await expect(angles).toHaveText(/AZ .*ALT 6[0-9]/);
     await expect(panel.locator("canvas")).toHaveCount(0);
-    const clip = { x: 830, y: 240, width: 215, height: 300 };
+    const clip = { x: 585, y: 330, width: 110, height: 120 };
     const daylight = await page.screenshot({ clip });
     await page.screenshot({ path: testInfo.outputPath("sun-study-day.png") });
     await slider.press("Home");
@@ -304,6 +305,18 @@ test.describe("WebGPU adapter available", () => {
     await expect.poll(async () => (await page.screenshot({ clip })).equals(daylight)).toBe(false);
     await panel.getByRole("button", { name: "Play daylight" }).click();
     await expect(angles).toHaveText(/AZ .*ALT/);
+    const playbackMinutes = await slider.evaluate(input => new Promise(resolve => {
+      const positions = new Set();
+      const start = performance.now();
+      function sample(now) {
+        positions.add(input.value);
+        if (now - start < 300) requestAnimationFrame(sample);
+        else resolve([...positions].map(Number));
+      }
+      requestAnimationFrame(sample);
+    }));
+    expect(playbackMinutes.length).toBeGreaterThan(4);
+    expect(playbackMinutes.some(value => value % 5 !== 0)).toBe(true);
     await panel.getByRole("button", { name: "Pause daylight" }).click();
     await panel.getByText("SITE & ORIENTATION").click();
     await panel.getByRole("searchbox", { name: "TOWN OR CITY" }).fill("pecs");
@@ -319,8 +332,6 @@ test.describe("WebGPU adapter available", () => {
     await page.locator('[data-view="top"]').click();
     await expect(page.locator('[data-view="top"]')).toHaveAttribute("aria-pressed", "true");
     const viewport = page.viewportSize();
-    await page.mouse.move(viewport.width / 2, viewport.height / 2);
-    await page.mouse.wheel(0, 1700);
     const rimClip = { x: 405, y: 49, width: 470, height: 551 };
     const findMarker = async (target, clip = rimClip) => {
       const capture = await page.screenshot({ clip });
@@ -386,6 +397,12 @@ test.describe("WebGPU adapter available", () => {
     await page.screenshot({ path: testInfo.outputPath("sun-study-drag.png") });
     await setStudyMinute("720");
     await expect.poll(async () => Math.abs((await sunMarker())?.x - elevenOClock.x)).toBeGreaterThan(15);
+    const hourLabel = page.locator("#sunStudyHourLabel");
+    await page.mouse.move(elevenOClock.x, elevenOClock.y);
+    await expect(hourLabel).toBeVisible();
+    await expect(hourLabel).toHaveText("11:00");
+    await page.mouse.move(viewport.width - 30, viewport.height - 90);
+    await expect(hourLabel).toBeHidden();
     await page.mouse.click(elevenOClock.x, elevenOClock.y);
     await expect(slider).toHaveValue("660");
     await expect(panel.locator("#sunStudyTime")).toHaveText("11:00");

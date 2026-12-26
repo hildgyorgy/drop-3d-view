@@ -17,13 +17,14 @@ const toSkyPoint = ({ azimuth, altitude }) => {
 const basePoints = ring.map(azimuth => toSkyPoint({ azimuth, altitude: 0 }));
 const dome = new THREE.Group();
 const compass = new THREE.Group();
-const sun = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 8),
+const sun = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 8),
   new THREE.MeshBasicMaterial({ color: 0xffb21a, toneMapped: false }));
 const hourDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.009, 10, 6),
   new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false }), 24);
 hourDots.count = 0;
 hourDots.frustumCulled = false;
 const canvas = renderer.domElement;
+const hourLabel = document.querySelector("#sunStudyHourLabel");
 const pointer = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0));
@@ -54,7 +55,7 @@ function wideLines(points, color, linewidth) {
 
 const baseSegments = [];
 appendSegments(baseSegments, basePoints);
-compass.add(wideLines(baseSegments, 0x000000, 1.5), wideLines(grid, 0xb5b5b5, 1.5));
+compass.add(wideLines(baseSegments, 0x000000, 1.5), wideLines(grid, 0xcacaca, 1.5));
 
 const paths = [1, 1, 1, 1.5].map(width => {
   const path = wideLines([], 0x000000, width);
@@ -72,6 +73,26 @@ const northArrow = new THREE.Mesh(arrowGeometry, new THREE.MeshBasicMaterial({
   color: 0xf5220b, side: THREE.DoubleSide, toneMapped: false
 }));
 compass.add(northArrow, hourDots, sun);
+const cardinalGeometry = new THREE.PlaneGeometry(0.11, 0.11);
+for (const [index, letter] of ["N", "E", "S", "W"].entries()) {
+  const image = document.createElement("canvas");
+  image.width = image.height = 96;
+  const context = image.getContext("2d");
+  context.font = "bold 84px monospace";
+  context.textAlign = "center";
+  context.textBaseline = "alphabetic";
+  context.fillStyle = "white";
+  context.fillText(letter, 48, 77);
+  const label = new THREE.Mesh(cardinalGeometry, new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(image), color: 0xc92216,
+    alphaTest: 0.35, side: THREE.DoubleSide, toneMapped: false
+  }));
+  const bearing = index * Math.PI / 2;
+  label.position.set(Math.sin(bearing) * 1.10, 0.006, -Math.cos(bearing) * 1.10);
+  // Lay the text on XZ with its positive-Y edge facing the center.
+  label.rotation.set(-Math.PI / 2, 0, Math.PI - bearing);
+  compass.add(label);
+}
 dome.add(compass);
 dome.visible = false;
 
@@ -105,6 +126,8 @@ export function showSunDome() {
   scene.add(dome);
   dome.updateMatrixWorld(true);
   active = true;
+  return new THREE.Sphere(dome.position.clone(), radius * 1.16)
+    .union(bounds.getBoundingSphere(new THREE.Sphere()));
 }
 
 export function hideSunDome() {
@@ -112,9 +135,11 @@ export function hideSunDome() {
   active = false;
   dome.removeFromParent();
   canvas.classList.remove("sun-dome-rim");
+  showHourLabel(null);
 }
 
 export function setSunDomePaths(referencePaths, dayPath) {
+  showHourLabel(null);
   const allPaths = [...referencePaths, dayPath];
   daylightPoints = dayPath.map(sample => ({
     minute: sample.minute, point: sample.altitude >= 0 ? toSkyPoint(sample) : null
@@ -204,7 +229,10 @@ function hitsSun(event) {
   if (projected.z < -1 || projected.z > 1) return false;
   const x = rect.left + (projected.x + 1) * rect.width / 2;
   const y = rect.top + (1 - projected.y) * rect.height / 2;
-  return Math.hypot(event.clientX - x, event.clientY - y) <= (event.pointerType === "touch" ? 20 : 13);
+  if (Math.hypot(event.clientX - x, event.clientY - y) <= (event.pointerType === "touch" ? 20 : 13))
+    return true;
+  setPointerRay(event);
+  return raycaster.intersectObject(sun, false).length > 0;
 }
 
 function pickWholeHour(event) {
@@ -220,9 +248,18 @@ function pickWholeHour(event) {
     const distance = Math.hypot(event.clientX - x, event.clientY - y);
     if (distance >= closest) continue;
     closest = distance;
-    hour = minute;
+    hour = { minute, x, y };
   }
   return hour;
+}
+
+function showHourLabel(hour) {
+  hourLabel.hidden = !hour;
+  if (!hour) return;
+  hourLabel.textContent = `${String(hour.minute / 60).padStart(2, "0")}:00`;
+  const rightEdge = window.innerWidth - 68;
+  hourLabel.style.left = `${Math.min(hour.x + 9, rightEdge)}px`;
+  hourLabel.style.top = `${Math.max(3, hour.y - 23)}px`;
 }
 
 function setPointerRay(event) {
@@ -269,9 +306,10 @@ export function bindSunDome({ onNorth, onSunDragStart, onTime }) {
     if (!onSun && hour === null && !hitsRim(event, rim)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    showHourLabel(null);
     if (hour !== null) {
       onSunDragStart();
-      onTime(hour);
+      onTime(hour.minute);
       return;
     }
     drag = {
@@ -287,9 +325,11 @@ export function bindSunDome({ onNorth, onSunDragStart, onTime }) {
   canvas.addEventListener("pointermove", event => {
     if (event.pointerId !== drag?.pointerId) {
       if (active && !event.buttons && State.navigationMode === "orbit") {
+        const hour = pickWholeHour(event);
+        showHourLabel(event.pointerType === "mouse" ? hour : null);
         canvas.classList.toggle("sun-dome-rim",
-          hitsSun(event) || pickWholeHour(event) !== null || hitsRim(event, closestRimPoint(event)));
-      }
+          hitsSun(event) || hour !== null || hitsRim(event, closestRimPoint(event)));
+      } else showHourLabel(null);
       return;
     }
     event.stopImmediatePropagation();
@@ -305,7 +345,11 @@ export function bindSunDome({ onNorth, onSunDragStart, onTime }) {
     const bearing = pointerBearing(event);
     if (bearing !== undefined) onNorth(((bearing + drag.offset) % 360 + 360) % 360);
   }, true);
-  canvas.addEventListener("pointerleave", () => canvas.classList.remove("sun-dome-rim"));
+  canvas.addEventListener("pointerleave", () => {
+    showHourLabel(null);
+    canvas.classList.remove("sun-dome-rim");
+  });
+  canvas.addEventListener("wheel", () => showHourLabel(null), { passive: true });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
     canvas.addEventListener(type, event => {
       if (event.pointerId === drag?.pointerId) endDrag();

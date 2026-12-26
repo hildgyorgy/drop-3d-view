@@ -3,13 +3,12 @@ import { State } from "../core/state.js";
 import { showAllButton } from "../core/dom.js";
 
 // A bounding sphere fits from every direction, including narrow portrait views.
-export function getModelFrame(camera, bounds) {
-  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+export function getModelFrame(camera, sphere, horizontalFraction = 1) {
   const radius = Math.max(sphere.radius, 0.001);
   const paddedRadius = radius * 1.12;
   if (camera.isPerspectiveCamera) {
     const vertical = THREE.MathUtils.degToRad(camera.getEffectiveFOV()) / 2;
-    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
+    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect * horizontalFraction);
     return {
       target: sphere.center,
       radius,
@@ -22,7 +21,7 @@ export function getModelFrame(camera, bounds) {
     radius,
     distance: paddedRadius * 2,
     zoom:
-      Math.min(camera.right - camera.left, camera.top - camera.bottom) /
+      Math.min((camera.right - camera.left) * horizontalFraction, camera.top - camera.bottom) /
       (2 * paddedRadius)
   };
 }
@@ -39,13 +38,17 @@ function setFrameClipping(camera, controls, frame) {
 
 showAllButton.addEventListener("click", showAll);
 
-export function zoomAllImmediately() {
+export function zoomAllImmediately(sphere, horizontalFraction = 1) {
   if (!State.model || !State.modelBounds || State.modelBounds.isEmpty()) return false;
 
   ++State.cameraAnimation;
   const camera = State.camera;
   const controls = State.controls;
-  const frame = getModelFrame(camera, State.modelBounds);
+  const damping = controls.enableDamping;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = damping;
+  const frame = getModelFrame(camera, sphere ?? State.modelBounds.getBoundingSphere(new THREE.Sphere()), horizontalFraction);
   const direction = camera.position.clone().sub(controls.target).normalize();
   if (direction.lengthSq() === 0) camera.getWorldDirection(direction).negate();
 
@@ -58,6 +61,10 @@ export function zoomAllImmediately() {
 }
 
 export function showAll() {
+  animateZoomToFrame();
+}
+
+export function animateZoomToFrame(sphere, horizontalFraction = 1, durationMs = 350) {
   if (
     State.pathTracerActive ||
     !State.model ||
@@ -77,7 +84,7 @@ export function showAll() {
   controls.update();
   controls.enableDamping = damping;
 
-  const frame = getModelFrame(camera, State.modelBounds);
+  const frame = getModelFrame(camera, sphere ?? State.modelBounds.getBoundingSphere(new THREE.Sphere()), horizontalFraction);
   const direction = camera.position.clone().sub(controls.target).normalize();
   if (direction.lengthSq() === 0) camera.getWorldDirection(direction).negate();
   const startTarget = controls.target.clone();
@@ -87,7 +94,7 @@ export function showAll() {
   const started = performance.now();
   const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ? 0
-    : 350;
+    : durationMs;
   let interrupted = false;
   const interrupt = () => {
     interrupted = true;
@@ -115,4 +122,5 @@ export function showAll() {
     else controls.removeEventListener("start", interrupt);
   }
   requestAnimationFrame(step);
+  return interrupt;
 }
