@@ -56,7 +56,11 @@ Lengthening the ripple tile from two to eight metres reduced obvious repeats, bu
 
 ## Give presentation grass colour variation and geometry
 
-GRASS uses procedural ground colour to avoid repeated tiles and instanced short blades to add depth. The user accepted the shared-material preview with independent density, width and height controls on 2026-12-06. Density uses a multiplier from 0× to 10×, with 1× preserving the original tuft count. The per-material baseline cap preserves useful headroom on large lawns. The preview is session-only. Wind needs separate tests on representative scenes.
+GRASS uses broad procedural ground colour and instanced short blades to add depth. The user accepted the shared-material preview with independent density, width and height controls on 2026-12-06. The per-material cap on the reference tuft count keeps the number of instances bounded on large lawns. On 2026-12-30, the blades were narrowed and their contrast reduced. A filtered, metre-scaled detail texture gives large lawns surface texture even where the cap limits geometry density. The preview is session-only.
+
+Ground-level views exposed the sparse distribution from a material-wide cap. Camera-local tiles supplement it so the instance budget follows the foreground. The nearby grass uses a separate, tightly framed depth map because millimetre-wide blades have insufficient coverage in the building-scale map. Caching this map across uninterrupted camera movement also avoids repeating the main building and transmitted-glass shadow passes when a grass tile changes.
+
+The lawn-wide tuft count is quadrupled at every DENSITY setting because the user wanted coverage even beyond the 4.4 m foreground transition. The slider starts at 1× and scales the near layer at its established rate. Visible blades and shadow casters share the world-space deformation, with a slower refresh for wind-only shadow updates so a light breeze does not trigger a depth pass every frame.
 
 ## Deliberate UI ownership
 

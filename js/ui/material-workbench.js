@@ -27,7 +27,8 @@ import { readSourceMaterialMaps, sourceMapSettings } from "./workbench-source-ma
 import { createWorkbenchSpherePreview } from "./workbench-sphere-preview.js";
 import { getMaterialWorkbenchAccess } from "../model/material-workbench-policy.js";
 import { createWaterPreview, mountSurfacePreview, renderWaterPreview } from "../view/workbench-water.js";
-import { createGrassPreview, MAX_GRASS_DENSITY } from "../view/workbench-grass.js";
+import { createGrassPreview, grassTileSize, MAX_GRASS_DENSITY } from "../view/workbench-grass.js";
+import { createGrassShadows } from "../view/grass-shadows.js";
 import { findSavedWaterSurface, waterSurfaceRecord } from "../model/water-surface.js";
 import { setStatus } from "./status.js";
 import { CLEAR_GLASS, glassProfileExtras } from "../model/clear-glass-profile.js";
@@ -46,6 +47,8 @@ let selectedObject = null;
 let selectedFace = null;
 let waterPreview = null;
 let grassPreviews = new Map();
+let grassShadows = null;
+const grassShadowCenter = new THREE.Vector3();
 const grassDefaults = { density: 1, width: 100, height: 6 };
 let packageImages = {};
 let unassignedMaps = [];
@@ -249,11 +252,25 @@ export function renderWorkbenchSurfaces() {
   if ((!waterPreview && !grassPreviews.size) || State.currentMode !== "original" ||
       State.pathTracerActive || State.sectionEnabled) return false;
   const unmountGrass = [];
+  const grassCasters = [];
   try {
     for (const preview of grassPreviews.values()) for (const entry of preview.meshes) {
       if (entry.source === waterPreview?.source) continue;
       const unmount = mountSurfacePreview(entry, scene, State.camera, groundClippingGroup);
-      if (unmount) unmountGrass.push(unmount);
+      if (unmount) {
+        unmountGrass.push(unmount);
+        entry.updateNear(State.camera.position, grassCasters);
+      }
+    }
+    if (grassPreviews.size) {
+      grassShadows.windTime.value = performance.now() * .001;
+      const focus = grassShadows.focus.value.copy(State.camera.position);
+      grassShadowCenter.set(
+        (Math.floor(focus.x / grassTileSize) + .5) * grassTileSize,
+        (Math.floor(focus.y / grassTileSize) + .5) * grassTileSize,
+        (Math.floor(focus.z / grassTileSize) + .5) * grassTileSize
+      );
+      grassShadows.render(renderer, sun, groundClippingGroup, grassShadowCenter, grassCasters);
     }
     if (waterPreview && renderWaterPreview(waterPreview, renderer, scene, State.camera, groundClippingGroup))
       return true;
@@ -862,7 +879,8 @@ async function apply({ suggestUpward = false } = {}) {
         const next = water
           ? createWaterPreview(selectedObject, selectedFace, State.maxModelSize, { suggestUpward })
           : createGrassPreview(materialObjects(selectedIndex), Object.fromEntries(
-            Object.entries(grassControls).map(([key, input]) => [key, Number(input.value)])));
+            Object.entries(grassControls).map(([key, input]) => [key, Number(input.value)])),
+          grassShadows ??= createGrassShadows());
         const discardedAction = lastAction;
         lastAction = { waterBefore: waterPreview, grassBefore: grassPreviews, surfaceOnly: true, objects: [] };
         if (water) {
@@ -1450,6 +1468,8 @@ window.addEventListener("dropview:model-cleared", event => {
     ...grassPreviews.values(), ...(lastAction?.grassBefore?.values() ?? [])])) preview?.dispose();
   waterPreview = null;
   grassPreviews = new Map();
+  grassShadows?.dispose();
+  grassShadows = null;
   packageImages = {};
   unassignedMaps = [];
   clearSpherePreview();

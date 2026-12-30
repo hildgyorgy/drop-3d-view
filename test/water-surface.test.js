@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
-import * as THREE from "../webgpu-lab/node_modules/three/build/three.module.js";
+import * as THREE from "../webgpu-lab/node_modules/three/build/three.webgpu.js";
 
 const hook = registerHooks({
   resolve(specifier, context, next) {
-    return next(specifier === "three"
-      ? new URL("../webgpu-lab/node_modules/three/build/three.module.js", import.meta.url).href
-      : specifier, context);
+    if (specifier === "three" || specifier === "three/tsl") {
+      const build = specifier === "three" ? "three.webgpu.js" : "three.tsl.js";
+      return next(new URL(`../webgpu-lab/node_modules/three/build/${build}`, import.meta.url).href, context);
+    }
+    return next(specifier, context);
   }
 });
 const { buildWaterPatch, findSavedWaterSurface, nearestUpwardWaterFace, readWaterTriangles, waterSurfaceRecord } =
   await import("../js/model/water-surface.js");
 const { createGrassPreview } = await import("../js/view/workbench-grass.js");
+const { uniform } = await import("three/tsl");
 hook.deregister();
 
 const near = (a, b) => assert.ok(a.distanceTo(b) < 0.00001, `${a.toArray()} ≈ ${b.toArray()}`);
@@ -94,6 +97,7 @@ test("grass spans shared material meshes with independent density, width and hei
   for (let i = 0; i < meshes.length; i++) {
     const [ground, grass] = tuned.meshes[i].mesh.children;
     const baseline = base.meshes[i].mesh.children[1];
+    assert.equal(baseline.count, 784);
     assert.equal(baseline.count, grass.count * 2);
     assert.notEqual(ground.geometry, meshes[i].geometry);
     assert.equal(meshes[i].material, material);
@@ -111,7 +115,7 @@ test("grass spans shared material meshes with independent density, width and hei
   tuned.dispose();
 });
 
-test("grass density scales the capped baseline up to 10× on a large lawn", () => {
+test("grass density scales the fourfold base layer up to 240,000 tufts on a large lawn", () => {
   const geometry = new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2);
   const lawn = new THREE.Mesh(geometry);
   const count = density => {
@@ -120,9 +124,43 @@ test("grass density scales the capped baseline up to 10× on a large lawn", () =
     preview.dispose();
     return result;
   };
-  assert.equal(count(1), 6000);
-  assert.equal(count(8), 48000);
-  assert.equal(count(10), 60000);
+  assert.equal(count(1), 24000);
+  assert.equal(count(8), 192000);
+  assert.equal(count(10), 240000);
+  geometry.dispose();
+  lawn.material.dispose();
+});
+
+test("grass adds stable nearby instances and skips them at zero density", () => {
+  const geometry = new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2);
+  const lawn = new THREE.Mesh(geometry);
+  const focus = uniform(new THREE.Vector3(.2, .3, .2));
+  const shadows = { focus, windTime: uniform(0), receive: shadow => shadow };
+  const settings = { density: 1, width: 100, height: 6 };
+  const preview = createGrassPreview([lawn], settings, shadows);
+  const entry = preview.meshes[0];
+  const first = [];
+  entry.updateNear(focus.value, first);
+  const firstTiles = entry.mesh.children.slice(2);
+  assert.equal(firstTiles.length, 25);
+  assert.deepEqual(first.slice(1), firstTiles);
+  assert.ok(firstTiles.every(blades => blades.count === 529 && blades.parent === entry.mesh));
+  assert.ok(first.every(blades => blades.material.positionNode === blades.customDepthMaterial.positionNode));
+  focus.value.x += 2.25;
+  const next = [];
+  entry.updateNear(focus.value, next);
+  const nextTiles = entry.mesh.children.slice(2);
+  assert.deepEqual(next.slice(1), nextTiles);
+  assert.equal(nextTiles.filter(blades => firstTiles.includes(blades)).length, 20);
+  assert.ok(firstTiles.filter(blades => !nextTiles.includes(blades)).every(blades => blades.parent === null));
+
+  const flat = createGrassPreview([lawn], { ...settings, density: 0 }, shadows);
+  const empty = [];
+  flat.meshes[0].updateNear(focus.value, empty);
+  assert.deepEqual(empty, []);
+  assert.equal(flat.meshes[0].mesh.children.length, 1);
+  flat.dispose();
+  preview.dispose();
   geometry.dispose();
   lawn.material.dispose();
 });

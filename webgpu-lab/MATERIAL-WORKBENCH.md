@@ -86,11 +86,16 @@ Other renderers, including Cycles, use the authored geometry and material.
 Click a lawn surface, select **GRASS**, set **DENSITY** (0×–10×, default 1×), **WIDTH**
 (25–200%) and **HEIGHT** (1–18 cm nominal), then click **APPLY**. The preview
 applies to every mesh sharing the selected GLB material. Only upward-facing
-triangles grow short 3D blades. A density of zero keeps only the ground colour.
+triangles grow short 3D blades. DENSITY controls both the lawn-wide blade count
+and the extra blades near the camera. The lawn-wide layer uses four times the
+original tuft count at each slider value. The extra blades and their local sun
+shadows fade out by 4.4 m. The blades sway gently in world space with their
+roots anchored. A density of zero shows the textured ground alone.
 **REMOVE GRASS** acts on the shared material, and **UNDO** restores the last
 Workbench action. WATER takes precedence on its selected mesh. GRASS appears
 in raster ORIGINAL with SECTION off and lasts for the session. Path tracing,
-GLB and `.dvrender` export use the underlying material. The blades are stationary.
+GLB and `.dvrender` export use the underlying material. See the [rendering
+details](../docs/RENDERING.md#experimental-grass-preview).
 
 ## Texture mapping and exports
 

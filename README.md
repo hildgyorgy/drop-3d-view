@@ -44,7 +44,7 @@ Demos can be edited but not saved as GLB. Explicit exporter editing policy can m
 
 **WATER** is an experimental live preview. Click a horizontal, vertical or slanted planar face and apply WATER to preview ripples, reflections and refraction in ORIGINAL. One connected surface is active at a time. **REMOVE WATER** restores the original appearance. Saved copies retain the preview selection, while path tracing and Cycles use the underlying material.
 
-**GRASS** is an experimental preview for a shared GLB material. Select a lawn, set density (0×–10×, default 1×), width and height, then apply GRASS. Every surface using that material gets the lawn colour, with 3D blades on upward-facing triangles. The preview lasts for the session. **REMOVE GRASS** restores the material's original appearance.
+**GRASS** is an experimental preview for a shared GLB material. Select a lawn, set density (0×–10×, default 1×), width and height, then apply GRASS. Every surface using that material gets the lawn colour, with 3D blades on upward-facing triangles and extra density near the camera. The preview lasts for the session. **REMOVE GRASS** restores the material's original appearance.
 
 ## Render scenes and the native companion
 

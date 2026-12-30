@@ -46,13 +46,30 @@ geometry outside the selected patch is retained.
 ## Experimental grass preview
 
 GRASS uses the Workbench's shared-material selection and raster-only replacement.
-World-space procedural colour covers all matching meshes without repeating a
-source tile. Upward-facing triangles get deterministic area-weighted instances
-of short grass tufts. Density multiplies the default tuft count from 0× to 10×,
-with up to 60,000 instances per material at 10×. Blade width and nominal height
-are independent controls.
-Grass receives scene shadows. The preview skips SECTION, hidden groups and
-path tracing. It adds no asset downloads.
+Broad world-space colour variation covers all matching meshes. A second
+procedural texture adds centimetre-scale detail at a fixed world scale across
+meshes. Anisotropic mip filtering softens that detail at distance and at
+grazing angles. The textured ground is visible at all density settings.
+Upward-facing triangles get deterministic, area-weighted instances of narrow,
+curved blades. The blades use the ground palette with a subtle root-to-tip
+gradient and nearly up-facing normals. DENSITY ranges from 0× to 10× and
+defaults to 1×. The lawn-wide layer uses four times the original reference
+count at each slider value, with up to 240,000 base instances per material at
+10×. Nearby 2.25 m tiles add deterministic, jittered tufts from the same
+geometry at their own rate, scaled directly by the slider.
+Their height tapers into the surface between 1.7 m and 4.4 m from the camera,
+and neighbouring tiles reuse existing instances as the camera crosses a tile
+boundary. Blade width and nominal height are independent controls. Two slow
+world-space waves bend the blades in the vertex shader. Roots stay planted and
+the largest tip displacement is on the order of a centimetre.
+
+The ground and blades receive scene shadows. A separate 4096² depth map
+captures nearby tufts in the sun's direction. The result softens direct sun on
+the grass material and fades between 3.3 m and 4.4 m. It follows the scene's
+shadow strength and ground clipping. The map uses the same vertex deformation
+as the visible blades. It refreshes after tile, sun or clipping changes, and
+at most about seven times per second for wind alone. The preview skips
+SECTION, hidden groups and path tracing. It adds no asset downloads.
 
 ## WebGPU tuning
 

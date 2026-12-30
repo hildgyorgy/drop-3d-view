@@ -45,6 +45,8 @@ Latest-request/generation checks reject stale asynchronous results. Model replac
 
 Workbench APPLY creates replacement materials and, where needed, separate meter UV geometry. Staged file choices, applied edits, UNDO and baseline/reset ownership remain distinct. Export patches the original GLB records/binary, retaining geometry and metadata rather than re-exporting the Three.js scene. See [Workbench details](../webgpu-lab/MATERIAL-WORKBENCH.md).
 
+Workbench GRASS mounts temporary raster meshes for the selected shared material. `js/view/workbench-grass.js` owns the ground, base instances and camera-local tile cache for each preview. `js/view/grass-shadows.js` owns one local depth pass shared by active grass previews on the current model. Workbench keeps the preview resources needed by UNDO and releases them on model replacement.
+
 ## State and recovery
 
 - `State` holds live GPU/application objects; `captureViewSession` produces a small validated, renderer-independent snapshot.
