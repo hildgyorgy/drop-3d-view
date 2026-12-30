@@ -29,6 +29,8 @@ Use a browser and device with **WebGPU** support. Large models need appropriate 
 - **PATH TRACER** refines ORIGINAL progressively. Compose first: camera navigation is locked while it runs. Accumulated samples stay in the browser viewer.
 - **i → TAPE MEASURE** provides one experimental 3D distance segment. Drag its endpoints onto visible model surfaces; metre accuracy depends on model scale. It has no snapping or export/persistent history.
 
+- **i → SUN STUDY** shows a 3D solar diagram around the model. Set the site, date and north direction, then drag the sun or play through the day to see the shadows move. **SHOW DOME GUIDES** controls the diagram annotations. Place-name search uses GeoNames. See the [Sun Study guide](docs/RENDERING.md#sun-study).
+
 The three corner menus start closed; model-area clicks or Escape close them. Tool panels are nonmodal and close with X or Escape while focused. Adaptive non-red labels change contrast against the model; this is a visual aid, not an accessibility guarantee.
 
 ## Material Workbench

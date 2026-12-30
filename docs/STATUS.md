@@ -1,6 +1,6 @@
 # Current project status
 
-**Reviewed: 2026-12-25.** Application **2.0.0**. The local viewer uses WebGPU with Three.js **r188**, tracer **0.0.31** and BVH **0.10.1**. Publication and installed browser coverage are separate from the local build.
+**Reviewed: 2026-12-30.** Application **2.0.0**. The local viewer uses WebGPU with Three.js **r188**, tracer **0.0.31** and BVH **0.10.1**. Publication and installed browser coverage are separate from the local build.
 
 ## Implemented and established
 
@@ -11,9 +11,9 @@
 - Extension/native companion client: automatic Safari/Chromium discovery, approval, chunked snapshots, frozen quality, safe retry, status/cancel/reveal. Render jobs execute in the companion project.
 - File popup anchored beneath FILE; Blender scene import/export retained on phones/tablets while the local RENDER tab is hidden.
 
-## Implemented but experimental / bounded
+- **SUN STUDY** is complete for interactive raster sun and shadow studies and remains the fourth tool under **i → Experimental features**. It opens in HIDDEN with the 3D dome framed. Drag the base ring to rotate model north or the sun marker to change the time and shadows. Hover an hourly dot to read its time and click to jump to it. The panel sets the site, date and time and animates the daylight hours. Live GeoNames place search requires a configured Web Services username. See [sun study](RENDERING.md#sun-study).
 
-- **SUN STUDY** is the fourth experimental tool under **i**. It opens in HIDDEN with the 3D dome framed. Drag the base ring to rotate model north or the sun marker to change the time and shadows. Hover an hourly dot to read its time and click to jump to it. The panel sets the site, date and time and animates the daylight hours. City search uses a local GeoNames catalogue. See [sun study](RENDERING.md#sun-study).
+## Implemented but experimental / bounded
 
 - Workbench WATER previews one active connected planar patch in raster ORIGINAL. The preview uses r188 Water2Mesh with gentle, varying ripples. UNDO and REMOVE WATER are reversible. The selected plane persists as GLB metadata in saved copies and `.dvrender` snapshots. Path tracing and Cycles use the underlying geometry and material.
 
@@ -45,6 +45,8 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-30, completed SUN STUDY** | Public build, 166 logic checks and 13 WebKit smoke checks with a real adapter. The Sun Study check covers the site lookup with a fixed response, north dragging, hour jumps, shadow updates, guide visibility and BLACK BACK. Native Safari and touch dragging remain unverified. |
+| **2026-12-30, live GeoNames search** | The configured Web Services account returned Adyliget in the local WebKit viewer over HTTPS. Selecting it filled the coordinates and the Europe/Budapest zone. June 21 used UTC+2 and December 21 used UTC+1. |
 | **2026-12-25, 3D solar dome and place search** | Local production build, 164 logic checks and 13 WebKit smoke checks with a real adapter. The demo showed the dome in perspective and top view. Dragging the base moved the red north arrow and numeric bearing. Searching for Pécs without accents populated the coordinates and switched between UTC+2 and UTC+1 on the seasonal dates. Native Safari and touch dragging remain unverified. |
 | **2026-12-25, SUN STUDY** | Local production build, 163 logic checks and 13 WebKit smoke checks with a real adapter. The demo confirmed the fourth menu entry, nonmodal panel, both projections, daylight playback and the raster lighting change below the horizon. Native Safari and mobile remain unverified. |
 | **2026-12-25, public glass settings** | Local production build, 160 logic checks and 12 real-adapter WebKit smoke checks. Public raster captures confirmed tinted light, preserved opaque mullion coverage and visible overlapping panes. The public tracer accumulated samples with its debug controls hidden. Public ARCH GLASS image parity and native Safari remain unverified. |

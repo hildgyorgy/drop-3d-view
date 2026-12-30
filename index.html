@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <meta name="geonames-username" content="hildgyorgy" />
     <meta charset="utf-8" />
     <meta
       name="viewport"
@@ -31,7 +32,7 @@
         document.documentElement.classList.add("safari-contrast-fallback");
       }
     </script>
-    <link rel="stylesheet" href="css/style.css?v=sun-study-playback" />
+    <link rel="stylesheet" href="css/style.css?v=sun-study-guide-visibility" />
     <!-- Adaptive overlay labels; remove this link to disable (see README). -->
     <link rel="stylesheet" href="css/adaptive-contrast.css?v=glass-light-test" />
   </head>
@@ -471,7 +472,7 @@
     </div>
     <script>
       if (location.port !== "8001") {
-        window.__DROP_VIEW_RENDERER_PACKAGE__ = "renderers/webgpu/main.js?v=sun-study-compass";
+        window.__DROP_VIEW_RENDERER_PACKAGE__ = "renderers/webgpu/main.js?v=sun-study-cardinal-spokes";
       }
     </script>
     <dialog id="filePanel" class="file-panel" aria-labelledby="filePanelTitle">
@@ -561,25 +562,30 @@
         <output id="sunStudyTime" for="sunStudyMinute" aria-live="off">12:00</output>
       </div>
       <output id="sunStudyAngles" class="sun-study-angles" aria-live="off"></output>
+      <label class="check-control">
+        <input id="sunStudyGuides" type="checkbox" checked /> SHOW DOME GUIDES
+      </label>
+      <p id="sunStudyDiagramLegend" class="sun-study-angles">AZ FROM NORTH · DASHES = SOLAR TIME</p>
       <div class="sun-study-dates">
         <label for="sunStudyDate">DATE</label>
         <input type="date" id="sunStudyDate" min="1900-01-01" max="2100-12-31" required />
       </div>
       <div class="sun-study-seasons" aria-label="Seasonal reference dates" role="group">
-        <button type="button" data-sun-date="03-21">MAR 21</button>
+        <button type="button" data-sun-date="03-20" title="Idealized equinox · shared path">MAR 20</button>
         <button type="button" data-sun-date="06-21">JUN 21</button>
-        <button type="button" data-sun-date="09-21">SEP 21</button>
+        <button type="button" data-sun-date="09-23" title="Idealized equinox · shared path">SEP 23</button>
         <button type="button" data-sun-date="12-21">DEC 21</button>
       </div>
       <details class="sun-study-site">
         <summary>SITE &amp; ORIENTATION</summary>
-        <form class="sun-study-search" role="search" aria-label="Find a town or city">
-          <label for="sunStudyPlace">TOWN OR CITY</label>
+        <form class="sun-study-search" role="search" aria-label="Find a place">
+          <label for="sunStudyPlace">PLACE NAME</label>
           <div class="sun-study-search-row">
             <input id="sunStudyPlace" type="search" minlength="2" maxlength="80" autocomplete="off" required />
             <button type="submit">FIND</button>
           </div>
-          <select id="sunStudyPlaces" aria-label="Choose a town or city" hidden></select>
+          <select id="sunStudyPlaces" aria-label="Choose a place" hidden></select>
+          <button type="button" id="sunStudyMorePlaces" hidden>MORE RESULTS</button>
           <p id="sunStudyPlaceStatus" role="status"></p>
         </form>
         <div class="sun-study-coordinates">
@@ -589,7 +595,7 @@
           <label>MODEL NORTH ° <input type="number" id="sunStudyNorth" min="0" max="360" step="any" value="0" required /></label>
         </div>
         <p>Drag the base circle to turn north. Enter an offset manually to override the selected place’s time zone.</p>
-        <p class="sun-study-credit">Places from <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+        <p class="sun-study-credit">FIND sends the place name to <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
       </details>
     </dialog>
     <script type="module" src="js/core/renderer-bootstrap.js?v=webgpu-r188"></script>

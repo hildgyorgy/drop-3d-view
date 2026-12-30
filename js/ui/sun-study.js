@@ -1,9 +1,9 @@
 import { State } from "../core/state.js";
 import { photo1Button, sunAngle, sunHeight } from "../core/dom.js";
 import { previewStudySun, restoreStudySun } from "../view/ground-sun.js";
-import { solarPath, solarPosition } from "../view/solar-position.js";
-import { bindSunDome, hideSunDome, setSunDomePaths, setSunDomePosition, showSunDome } from "../view/sun-dome.js";
-import { offsetForDate, searchPlaces } from "./sun-study-places.js";
+import { equinoxPath, solarDiagram, solarPath, solarPosition } from "../view/solar-position.js";
+import { bindSunDome, hideSunDome, setSunDomeGuidesVisible, setSunDomePaths, setSunDomePosition, showSunDome } from "../view/sun-dome.js";
+import { findPlaceZone, offsetForDate, searchPlaces } from "./sun-study-places.js";
 import { setViewMode } from "../view/view-modes.js";
 import { animateZoomToFrame } from "../view/show-all.js";
 
@@ -12,6 +12,8 @@ const about = document.querySelector("#aboutButton");
 const panel = document.querySelector("#sunStudyPanel");
 const close = document.querySelector("#sunStudyClose");
 const play = document.querySelector("#sunStudyPlay");
+const showGuides = document.querySelector("#sunStudyGuides");
+const diagramLegend = document.querySelector("#sunStudyDiagramLegend");
 const date = document.querySelector("#sunStudyDate");
 const minute = document.querySelector("#sunStudyMinute");
 const time = document.querySelector("#sunStudyTime");
@@ -24,6 +26,7 @@ const siteFields = [latitude, longitude, utcOffset, north];
 const seasons = [...panel.querySelectorAll("[data-sun-date]")];
 const placeInput = document.querySelector("#sunStudyPlace");
 const placeResults = document.querySelector("#sunStudyPlaces");
+const morePlaces = document.querySelector("#sunStudyMorePlaces");
 const placeStatus = document.querySelector("#sunStudyPlaceStatus");
 let path = [];
 let site;
@@ -31,9 +34,15 @@ let playback = null;
 let stopOpeningZoom;
 let selectedZone;
 let results = [];
-let searchGeneration = 0;
+let nextPlaceRow = null;
+let placeSearch;
+let placeZoneSearch;
 
 date.value = new Date().toISOString().slice(0, 10);
+showGuides.addEventListener("change", () => {
+  setSunDomeGuidesVisible(showGuides.checked);
+  diagramLegend.hidden = !showGuides.checked;
+});
 
 function timeLabel(value) {
   const hours = String(Math.floor(value / 60)).padStart(2, "0");
@@ -71,21 +80,18 @@ function updateSite() {
     if (offset !== null) utcOffset.value = String(offset);
   }
   const valid = date.validity.valid && siteFields.every(input => input.validity.valid);
+  const selectedDay = date.value.slice(5);
   site = valid ? {
     latitude: latitude.valueAsNumber, longitude: longitude.valueAsNumber,
-    utcOffset: utcOffset.valueAsNumber, north: north.valueAsNumber
+    utcOffset: utcOffset.valueAsNumber, north: north.valueAsNumber,
+    equinox: selectedDay === "03-20" || selectedDay === "09-23"
   } : null;
-  const year = date.value.slice(0, 4);
-  // Draw one shared equinox guide. The selected day still uses its actual
-  // date and civil time offset for the marker, path and shadows.
-  const references = site ? ["03-21", "06-21", "12-21"].map(day => {
-    const referenceDate = `${year}-${day}`;
-    return referenceDate === date.value ? [] : solarPath(referenceDate, site);
-  }) : [];
+  const sharedEquinox = site ? equinoxPath(site.latitude) : [];
   path = site ? solarPath(date.value, site) : [];
-  setSunDomePaths(references, path);
+  setSunDomePaths(site ? solarDiagram(site.latitude) : null,
+    selectedDay, path, site?.equinox ? sharedEquinox : path);
   for (const button of seasons) {
-    button.setAttribute("aria-pressed", String(date.value.slice(5) === button.dataset.sunDate));
+    button.setAttribute("aria-pressed", String(selectedDay === button.dataset.sunDate));
   }
   play.disabled = !path.some(sample => sample.altitude > 0);
   if (!site) {
@@ -142,6 +148,7 @@ minute.addEventListener("input", () => {
 date.addEventListener("input", updateSite);
 for (const input of [latitude, longitude, utcOffset]) {
   input.addEventListener("input", () => {
+    placeZoneSearch?.abort();
     selectedZone = undefined;
     placeStatus.textContent = "";
     updateSite();
@@ -173,46 +180,66 @@ for (const button of seasons) {
   });
 }
 function clearPlaceResults() {
-  ++searchGeneration;
+  placeSearch?.abort();
+  placeZoneSearch?.abort();
   placeResults.hidden = true;
   placeResults.replaceChildren();
+  morePlaces.hidden = true;
+  nextPlaceRow = null;
   placeStatus.textContent = "";
   results = [];
 }
 
 placeInput.addEventListener("input", clearPlaceResults);
-placeInput.form.addEventListener("submit", async event => {
-  event.preventDefault();
-  clearPlaceResults();
+async function loadPlaces(startRow) {
   const query = placeInput.value.trim();
   if (query.length < 2) {
     placeStatus.textContent = "ENTER AT LEAST TWO CHARACTERS";
     return;
   }
-  const generation = searchGeneration;
+  placeSearch?.abort();
+  const request = new AbortController();
+  placeSearch = request;
+  morePlaces.disabled = true;
   placeStatus.textContent = "SEARCHING…";
   try {
-    const matches = await searchPlaces(query);
-    if (generation !== searchGeneration) return;
-    if (!matches.length) {
+    const { places, nextRow } = await searchPlaces(query, startRow, request.signal);
+    if (request.signal.aborted) return;
+    if (!results.length && !places.length) {
       placeStatus.textContent = "NO MATCH · ENTER COORDINATES BELOW";
       return;
     }
-    results = matches;
-    placeResults.append(new Option("CHOOSE A PLACE", ""));
-    for (const [index, place] of matches.entries()) {
+    if (!results.length) placeResults.append(new Option("CHOOSE A PLACE", ""));
+    for (const place of places) {
       const label = [place.name, place.region === place.name ? "" : place.region, place.country]
         .filter(Boolean).join(" · ");
-      placeResults.append(new Option(label, String(index)));
+      placeResults.append(new Option(label, String(results.length)));
+      results.push(place);
     }
+    nextPlaceRow = nextRow;
+    morePlaces.hidden = nextRow === null;
     placeResults.hidden = false;
     placeStatus.textContent = "";
     placeResults.focus();
-  } catch {
-    if (generation === searchGeneration) placeStatus.textContent = "PLACE LIST UNAVAILABLE · ENTER COORDINATES BELOW";
+  } catch (error) {
+    if (!request.signal.aborted) {
+      placeStatus.textContent = error.message.startsWith("GEONAMES")
+        ? error.message : "GEONAMES SEARCH UNAVAILABLE · ENTER COORDINATES BELOW";
+    }
+  } finally {
+    if (placeSearch === request) morePlaces.disabled = false;
   }
+}
+placeInput.form.addEventListener("submit", event => {
+  event.preventDefault();
+  clearPlaceResults();
+  void loadPlaces(0);
 });
-placeResults.addEventListener("change", () => {
+morePlaces.addEventListener("click", () => {
+  if (nextPlaceRow !== null) void loadPlaces(nextPlaceRow);
+});
+placeResults.addEventListener("change", async () => {
+  placeZoneSearch?.abort();
   if (placeResults.value === "") return;
   const place = results[Number(placeResults.value)];
   if (!place) return;
@@ -220,7 +247,23 @@ placeResults.addEventListener("change", () => {
   longitude.value = String(place.longitude);
   selectedZone = place.zone;
   updateSite();
-  placeStatus.textContent = place.zone;
+  if (selectedZone) {
+    placeStatus.textContent = selectedZone;
+    return;
+  }
+  const request = new AbortController();
+  placeZoneSearch = request;
+  placeStatus.textContent = "LOOKING UP TIME ZONE…";
+  try {
+    const zone = await findPlaceZone(place, request.signal);
+    if (request.signal.aborted) return;
+    if (!zone) throw new Error();
+    selectedZone = zone;
+    updateSite();
+    placeStatus.textContent = zone;
+  } catch {
+    if (!request.signal.aborted) placeStatus.textContent = "TIME ZONE UNAVAILABLE · ENTER UTC OFFSET";
+  }
 });
 
 function syncAvailability() {

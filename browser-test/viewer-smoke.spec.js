@@ -278,7 +278,20 @@ test.describe("WebGPU adapter available", () => {
   });
 
   test("the fourth experimental tool opens a nonmodal sun study and moves the raster sunlight", async ({ page }, testInfo) => {
+    await page.route("https://secure.geonames.org/searchJSON?*", async route => {
+      const { searchParams } = new URL(route.request().url());
+      expect(searchParams.get("username")).toBe("fixture-account");
+      for (const filter of ["featureClass", "featureCode", "country", "cities"])
+        expect(searchParams.has(filter)).toBe(false);
+      const place = searchParams.get("q") === "adyliget"
+        ? { name: "Adyliget", adminName1: "Budapest", lat: "47.5502", lng: "18.9279", fcode: "PPLX" }
+        : { name: "Pécs", adminName1: "Baranya", lat: "46.07617", lng: "18.22814", fcode: "PPLA" };
+      await route.fulfill({ json: { totalResultsCount: 1, geonames: [{
+        ...place, countryCode: "HU", timezone: { timeZoneId: "Europe/Budapest" }
+      }] } });
+    });
     await page.goto("/");
+    await page.locator('meta[name="geonames-username"]').evaluate(meta => { meta.content = "fixture-account"; });
     await page.setInputFiles("#fileInput", modelPath);
     await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
     const about = page.getByRole("button", { name: "About Drop & View" });
@@ -319,9 +332,15 @@ test.describe("WebGPU adapter available", () => {
     expect(playbackMinutes.some(value => value % 5 !== 0)).toBe(true);
     await panel.getByRole("button", { name: "Pause daylight" }).click();
     await panel.getByText("SITE & ORIENTATION").click();
-    await panel.getByRole("searchbox", { name: "TOWN OR CITY" }).fill("pecs");
+    const placeSearch = panel.getByRole("searchbox", { name: "PLACE NAME" });
+    await placeSearch.fill("adyliget");
     await panel.getByRole("button", { name: "FIND" }).click();
-    const matches = panel.getByRole("combobox", { name: "Choose a town or city" });
+    const matches = panel.getByRole("combobox", { name: "Choose a place" });
+    await expect(matches.locator("option").filter({ hasText: /Adyliget · Budapest · HU/ })).toHaveCount(1);
+    await matches.selectOption("0");
+    await expect(panel.getByLabel("LATITUDE")).toHaveValue("47.5502");
+    await placeSearch.fill("pecs");
+    await panel.getByRole("button", { name: "FIND" }).click();
     await expect(matches.locator("option").filter({ hasText: /Pécs ·.*HU/ })).toHaveCount(1);
     await matches.selectOption({ label: await matches.locator("option").filter({ hasText: /Pécs ·.*HU/ }).textContent() });
     await expect(panel.getByLabel("LATITUDE")).toHaveValue(/^46\./);
@@ -357,7 +376,7 @@ test.describe("WebGPU adapter available", () => {
     const northArrow = () => findMarker([245, 34, 11]);
     await expect.poll(northArrow).not.toBeNull();
     const before = await northArrow();
-    const radius = (viewport.height / 2 - before.y) / 0.96;
+    const radius = (viewport.height / 2 - before.y) / 1.03;
     const rimX = viewport.width / 2 + radius;
     const rimY = viewport.height / 2;
     await page.mouse.move(rimX, rimY);
@@ -368,10 +387,11 @@ test.describe("WebGPU adapter available", () => {
     await expect(panel.getByLabel("MODEL NORTH °")).not.toHaveValue("0");
     await expect.poll(async () => Math.abs((await northArrow())?.x - before.x)).toBeGreaterThan(30);
     await page.screenshot({ path: testInfo.outputPath("sun-study-top.png") });
-    for (const [label, day] of [["MAR 21", "03-21"], ["SEP 21", "09-21"]]) {
+    for (const [label, day] of [["MAR 20", "03-20"], ["SEP 23", "09-23"]]) {
       await panel.getByRole("button", { name: label }).click();
       await expect(panel.locator("#sunStudyDate")).toHaveValue(new RegExp(`-${day}$`));
     }
+    await page.screenshot({ path: testInfo.outputPath("sun-study-september.png") });
     await panel.getByRole("button", { name: "JUN 21" }).click();
     const setStudyMinute = value => slider.evaluate((input, value) => {
       input.value = value;
@@ -409,6 +429,41 @@ test.describe("WebGPU adapter available", () => {
     await expect.poll(async () => Math.abs((await sunMarker())?.x - elevenOClock.x)).toBeLessThan(3);
     await expect.poll(async () => (await page.screenshot({ clip: modelClip })).equals(beforeDrag)).toBe(false);
     await page.screenshot({ path: testInfo.outputPath("sun-study-hour.png") });
+    const showGuides = panel.getByRole("checkbox", { name: "SHOW DOME GUIDES" });
+    const guideClip = { x: 470, y: 145, width: 340, height: 100 };
+    async function guidePixels(white) {
+      const capture = await page.screenshot({ clip: guideClip });
+      return page.evaluate(async ({ base64, white }) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (white
+            ? data[i] > 230 && data[i + 1] > 230 && data[i + 2] > 230
+            : data[i] < 30 && data[i + 1] < 30 && data[i + 2] < 30) count++;
+        }
+        return count;
+      }, { base64: capture.toString("base64"), white });
+    }
+    const darkGuidePixels = await guidePixels(false);
+    await showGuides.uncheck();
+    await expect(panel.locator("#sunStudyDiagramLegend")).toBeHidden();
+    await expect.poll(() => guidePixels(false)).toBeLessThan(darkGuidePixels - 30);
+    await expect.poll(sunMarker).not.toBeNull();
+    await page.screenshot({ path: testInfo.outputPath("sun-study-guides-off.png") });
+    await page.locator('[data-mode="renaissance"]').click();
+    await page.locator("#blackBackButton").click();
+    await expect(page.locator("html")).toHaveClass(/black-back-active/);
+    // The active line is normally black and must become white even with the guides hidden.
+    await expect.poll(() => guidePixels(true)).toBeGreaterThan(30);
+    const whitePathPixels = await guidePixels(true);
+    await showGuides.check();
+    await expect.poll(() => guidePixels(true)).toBeGreaterThan(whitePathPixels + 30);
+    await page.screenshot({ path: testInfo.outputPath("sun-study-black-back.png") });
     await panel.getByRole("button", { name: "Close sun study" }).press("Escape");
     await expect(panel).toBeHidden();
     await expect(about).toBeFocused();

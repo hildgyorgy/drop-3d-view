@@ -1,30 +1,42 @@
-function normalize(value) {
-  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+const endpoint = "https://secure.geonames.org/";
+const pageSize = 20;
+
+async function geoNames(service, params, signal) {
+  const username = document.querySelector('meta[name="geonames-username"]')?.content.trim();
+  if (!username) throw new Error("GEONAMES SEARCH HAS NO ACCOUNT CONFIGURED");
+  const url = new URL(service, endpoint);
+  url.search = new URLSearchParams({ ...params, username });
+  const response = await fetch(url, { signal, credentials: "omit" });
+  const payload = await response.json();
+  if ([18, 19, 20].includes(payload.status?.value) || response.status === 429)
+    throw new Error("GEONAMES SEARCH LIMIT REACHED · TRY LATER");
+  if (payload.status?.value === 10 || response.status === 401)
+    throw new Error("GEONAMES WEB SERVICES ACCOUNT IS UNAVAILABLE");
+  if (!response.ok || payload.status) throw new Error("GEONAMES SEARCH UNAVAILABLE");
+  return payload;
 }
 
-let catalogue;
+export async function searchPlaces(query, startRow, signal) {
+  const result = await geoNames("searchJSON", { q: query, startRow, maxRows: pageSize, style: "FULL" }, signal);
+  if (!Array.isArray(result.geonames)) throw new Error("GEONAMES SEARCH UNAVAILABLE");
+  const places = result.geonames.flatMap(place => {
+    const latitude = parseFloat(place.lat);
+    const longitude = parseFloat(place.lng);
+    const name = place.name || place.toponymName;
+    if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
+    return [{
+      name, country: place.countryCode, region: place.adminName1, latitude, longitude,
+      zone: place.timezone?.timeZoneId
+    }];
+  });
+  const nextRow = startRow + result.geonames.length;
+  return { places, nextRow: nextRow > startRow && nextRow < result.totalResultsCount && nextRow <= 5000
+    ? nextRow : null };
+}
 
-export async function searchPlaces(query) {
-  catalogue ??= fetch(new URL("assets/sun-study-places.json", document.baseURI))
-    .then(response => {
-      if (!response.ok) throw new Error("Place data unavailable");
-      return response.json();
-    })
-    .catch(error => {
-      catalogue = undefined;
-      throw error;
-    });
-  const term = normalize(query);
-  const matches = [];
-  const prefixes = [];
-  const other = [];
-  for (const [name, country, region, latitude, longitude, zone] of await catalogue) {
-    const key = normalize(name);
-    if (!key.includes(term)) continue;
-    const group = key === term ? matches : key.startsWith(term) ? prefixes : other;
-    if (group.length < 12) group.push({ name, country, region, latitude, longitude, zone });
-  }
-  return [...matches, ...prefixes, ...other].slice(0, 12);
+export async function findPlaceZone({ latitude, longitude }, signal) {
+  const result = await geoNames("timezoneJSON", { lat: latitude, lng: longitude }, signal);
+  return result.timezoneId;
 }
 
 export function offsetForDate(date, zone) {

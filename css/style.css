@@ -1244,7 +1244,7 @@ canvas.sun-dome-dragging { cursor: grabbing; }
 .sun-study-site summary { cursor: pointer; }
 .sun-study-site p { letter-spacing: .03em; }
 
-.sun-study input:not([type="range"]), .sun-study select {
+.sun-study input:not([type="range"]):not([type="checkbox"]), .sun-study select {
   box-sizing: border-box;
   min-width: 0;
   min-height: 28px;

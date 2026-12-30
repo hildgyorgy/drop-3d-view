@@ -16,7 +16,9 @@ The r188 release removed WebGL Water2 and changed WebGPU Water2Mesh. Use the cur
 
 ## Sun study
 
-**2026-12-25.** Use a nonmodal experimental panel for interactive geometric sun and shade studies. Draw the dome in world space with the model camera and use a temporary raster light override. Rotating the rim applies the same north offset to the arrow, sun paths and light. Bundle a lazily loaded GeoNames catalogue for browser-side place search without a live geocoder or account. Keep manual coordinates and UTC offset for sites outside the catalogue.
+**2026-12-30.** Use the live GeoNames search service for worldwide place names, including subdivisions such as Adyliget. The static viewer sends a query only when the user explicitly searches or requests the next page. Use the application's public GeoNames Web Services username and retain manual coordinates and UTC offset when the service is unavailable.
+
+The study uses a nonmodal panel and draws the dome in world space with the model camera. Rotating the rim applies the same north offset to the arrow, sun paths and the temporary raster light override.
 
 ## Native extension connection
 
