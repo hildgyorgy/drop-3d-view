@@ -567,6 +567,17 @@ canvas {
   margin-bottom: 14px;
   white-space: nowrap;
 }
+.ground-level-readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 142px;
+  font-variant-numeric: tabular-nums;
+}
+.ground-level-readout button {
+  padding: 0;
+  color: var(--red);
+}
 .window-light-control {
   margin-bottom: 14px;
 }

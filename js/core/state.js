@@ -52,5 +52,6 @@ export const State = {
   originalMaterials: new Map(),
   originalCastShadow: new Map(),
   edgeGroup: null,
+  groundLevel: 0,
   ground: null
 };

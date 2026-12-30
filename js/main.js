@@ -16,6 +16,7 @@
    kell semmit hívni bennük külön.
 */
 
+import { withDefaultGroundLevel } from "./view/ground-level.js";
 import { State } from "./core/state.js";
 import { scene, renderer, perspectiveCamera, preparePreviewEnvironment } from "./core/scene.js";
 import { updateOrthoFrustum } from "./view/camera.js";
@@ -217,8 +218,10 @@ function bindRenderSnapshotControls() {
     update();
     try {
       window.dispatchEvent(new Event("dropview:sun-study-stop"));
-      renderer.render(scene, State.camera);
-      const thumbnail = captureRenderThumbnail(renderer.domElement);
+      const thumbnail = withDefaultGroundLevel(() => {
+        renderer.render(scene, State.camera);
+        return captureRenderThumbnail(renderer.domElement);
+      });
       const viewSession = captureCurrentViewSession();
       assertRenderSnapshotView(viewSession);
       const renderSize = {

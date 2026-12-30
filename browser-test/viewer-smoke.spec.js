@@ -277,6 +277,84 @@ test.describe("WebGPU adapter available", () => {
     expect(errors).toEqual([]);
   });
 
+  test("GROUND LEVEL clips layered glass and model edges and resets on request or model change", async ({ page }, testInfo) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.goto("/");
+    await page.setInputFiles("#fileInput", layeredGlassFixture());
+    await expect(page.locator("#startScreen")).toHaveClass(/hidden/);
+    await page.locator("#orthoButton").click();
+    await page.locator("#panelButton").click();
+    const slider = page.getByRole("slider", { name: "GROUND LEVEL" });
+    const readout = page.locator("#groundLevelValue");
+    const reset = page.getByRole("button", { name: "Reset ground level" });
+    const tracer = page.getByRole("button", { name: "PATH TRACER" });
+    const setLevel = level => slider.evaluate((input, level) => {
+      input.value = String(level);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, level);
+
+    async function bands(path) {
+      const screenshot = await page.screenshot({ clip: { x: 410, y: 270, width: 460, height: 260 }, path });
+      return page.evaluate(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext("2d");
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+        const result = { upper: 0, lower: 0 };
+        for (let i = 0; i < data.length; i += 4) {
+          const pixel = i / 4;
+          const row = Math.floor(pixel / canvas.width);
+          if (data[i] < 244 || data[i + 1] < 244 || data[i + 2] < 244)
+            result[row < canvas.height / 2 ? "upper" : "lower"]++;
+        }
+        return result;
+      }, screenshot.toString("base64"));
+    }
+
+    await expect(readout).toHaveText("0.00 m");
+    await expect(reset).toBeDisabled();
+    await expect.poll(async () => (await bands()).lower).toBeGreaterThan(500);
+    await setLevel(4.5);
+    await expect(readout).toHaveText("+4.50 m");
+    await expect(tracer).toBeDisabled();
+    await expect.poll(async () => (await bands()).lower).toBeLessThan(15);
+    expect((await bands(testInfo.outputPath("ground-level-glass.png"))).upper).toBeGreaterThan(500);
+    await page.locator('[data-mode="hidden"]').click();
+    await expect.poll(async () => (await bands()).lower).toBeLessThan(15);
+    await page.locator("#sectionMenuButton").click();
+    await page.locator('[data-axis="x"]').click();
+    await page.locator("#sectionButton").click();
+    await expect.poll(async () => (await bands()).upper).toBeGreaterThan(50);
+    expect((await bands(testInfo.outputPath("ground-level-section.png"))).lower).toBeLessThan(15);
+    await page.locator("#sectionButton").click();
+    if (await slider.isHidden()) await page.locator("#panelButton").click();
+    await reset.click();
+    await expect(readout).toHaveText("0.00 m");
+    await expect(tracer).toBeEnabled();
+    await expect.poll(async () => (await bands()).lower).toBeGreaterThan(500);
+    await setLevel(-1);
+    await expect(readout).toHaveText("-1.00 m");
+    await page.setInputFiles("#fileInput", modelPath);
+    await expect(readout).toHaveText("0.00 m");
+    await expect(reset).toBeDisabled();
+
+    await page.locator("#perspectiveButton").click();
+    if (await slider.isHidden()) await page.locator("#panelButton").click();
+    const modelClip = { x: 340, y: 170, width: 660, height: 495 };
+    const defaultShadow = await page.screenshot({ clip: modelClip });
+    await setLevel(-1);
+    await expect.poll(async () => (await page.screenshot({ clip: modelClip })).equals(defaultShadow)).toBe(false);
+    await setLevel(1);
+    await page.screenshot({ path: testInfo.outputPath("ground-level-demo-raised.png") });
+    expect(errors).toEqual([]);
+  });
+
   test("the fourth experimental tool opens a nonmodal sun study and moves the raster sunlight", async ({ page }, testInfo) => {
     await page.route("https://secure.geonames.org/searchJSON?*", async route => {
       const { searchParams } = new URL(route.request().url());

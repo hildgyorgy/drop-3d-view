@@ -263,7 +263,7 @@ export function showSunDome() {
   if (!State.model || !bounds) return;
   bounds.getCenter(dome.position);
   const radius = 2 * Math.max(footprintRadius(dome.position), State.maxModelSize * 0.002);
-  dome.position.y = bounds.min.y + radius * 0.001;
+  dome.position.y = State.groundLevel + radius * 0.001;
   dome.scale.setScalar(radius);
   scene.add(dome);
   dome.updateMatrixWorld(true);
@@ -271,6 +271,12 @@ export function showSunDome() {
   return new THREE.Sphere(dome.position.clone(), radius * 1.22)
     .union(bounds.getBoundingSphere(new THREE.Sphere()));
 }
+
+window.addEventListener("dropview:ground-level-changed", () => {
+  if (!active) return;
+  dome.position.y = State.groundLevel + dome.scale.x * 0.001;
+  dome.updateMatrixWorld(true);
+});
 
 export function hideSunDome() {
   endDrag();

@@ -32,7 +32,7 @@
         document.documentElement.classList.add("safari-contrast-fallback");
       }
     </script>
-    <link rel="stylesheet" href="css/style.css?v=sun-study-guide-visibility" />
+    <link rel="stylesheet" href="css/style.css?v=ground-level" />
     <!-- Adaptive overlay labels; remove this link to disable (see README). -->
     <link rel="stylesheet" href="css/adaptive-contrast.css?v=glass-light-test" />
   </head>
@@ -297,6 +297,14 @@
               disabled
             />
           </div>
+          <div class="slider-control">
+            <label class="adaptive-text" for="groundLevel">GROUND LEVEL</label>
+            <input id="groundLevel" type="range" min="-0.5" max="0.5" step="0.01" value="0" disabled />
+            <div class="ground-level-readout">
+              <output class="adaptive-text" id="groundLevelValue" for="groundLevel">0.00 m</output>
+              <button id="groundLevelReset" type="button" aria-label="Reset ground level" disabled>RESET</button>
+            </div>
+          </div>
           <label class="check-control" for="shadowToggle"
             ><input id="shadowToggle" type="checkbox" checked />
             <span class="adaptive-text">SHADOW</span></label
@@ -472,7 +480,7 @@
     </div>
     <script>
       if (location.port !== "8001") {
-        window.__DROP_VIEW_RENDERER_PACKAGE__ = "renderers/webgpu/main.js?v=sun-study-cardinal-spokes";
+        window.__DROP_VIEW_RENDERER_PACKAGE__ = "renderers/webgpu/main.js?v=ground-level";
       }
     </script>
     <dialog id="filePanel" class="file-panel" aria-labelledby="filePanelTitle">

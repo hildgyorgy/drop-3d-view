@@ -20,6 +20,10 @@ The r188 release removed WebGL Water2 and changed WebGPU Water2Mesh. Use the cur
 
 The study uses a nonmodal panel and draws the dome in world space with the model camera. Rotating the rim applies the same north offset to the arrow, sun paths and the temporary raster light override.
 
+## Ground level
+
+**2026-12-30.** Adjust the viewer datum using a WebGPU clipping group and the shadow catcher height. Translating the world or model would move the authored geometry relative to cameras and exports. Keep the datum in the raster session. Render packages keep their full-model contract, with a matching default-ground thumbnail. The local path tracer needs a reset because its scene builder does not consume raster clipping groups.
+
 ## Native extension connection
 
 **Problem:** direct HTTPS-page → HTTP-loopback access is browser/permission dependent; asking architects to manage a separate server is poor UX. **Decision:** detect the companion extension and use Native Messaging with explicit native approval. The native relay may use its own loopback HTTP service; the web page does not. SAVE A RENDER SCENE remains the file-based alternative. Do not revive the retired direct HTTP selector from historical documentation.

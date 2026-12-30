@@ -29,7 +29,7 @@ The system has three separately maintained products:
 | Scene/controls | `js/core/scene.js`, `controls.js`; WebGPU scene adapter owns its renderer and lights |
 | Model lifecycle | `js/model/load.js`, `model-replacement.js`, `model-resource-disposal.js`: parse, stage, commit, retain old model on failure, dispose owned resources |
 | Cameras | `js/view/camera.js`, `navigation.js`, `focus.js`, `show-all.js`: PERSP/AXON/ORTHO, orbit/fly, fit/centering |
-| Views/lighting | `js/view/view-modes.js`, `ground-sun.js`, `window-lights.js` and `js/core/scene.js` |
+| Views/lighting | `js/view/view-modes.js`, `ground-sun.js`, `ground-level.js`, `window-lights.js` and `js/core/scene.js` |
 | Environment | `js/core/environment-source.js`, `environment-texture.js`: active default/packaged HDRI, shared decoded data, ownership and sunlight direction |
 | Sectioning | `js/section/`: intersections, component topology, planar contours, hole hierarchy, triangulation, fill and edges |
 | Material editing | Lazy `js/ui/material-workbench.js`, source-map/operation/resource helpers, sphere preview; `js/model/glb-material-patch.js` writes edited copies |

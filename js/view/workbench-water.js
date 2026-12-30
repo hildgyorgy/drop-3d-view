@@ -128,8 +128,8 @@ export function createWaterPreview(source, faceIndex, sceneSize, { suggestUpward
   }
 }
 
-export function renderWaterPreview(preview, renderer, scene, camera) {
-  const unmount = mountSurfacePreview(preview, scene, camera);
+export function renderWaterPreview(preview, renderer, scene, camera, parent = scene) {
+  const unmount = mountSurfacePreview(preview, scene, camera, parent);
   if (!unmount) return false;
   try {
     renderer.render(scene, camera);
@@ -139,7 +139,7 @@ export function renderWaterPreview(preview, renderer, scene, camera) {
   return true;
 }
 
-export function mountSurfacePreview(preview, scene, camera) {
+export function mountSurfacePreview(preview, scene, camera, parent = scene) {
   const { source, mesh } = preview;
   for (let object = source; object !== scene; object = object.parent) {
     if (!object?.visible) return false;
@@ -160,9 +160,9 @@ export function mountSurfacePreview(preview, scene, camera) {
   if (preview.remainder) source.geometry = preview.remainder;
   else source.layers.mask = 0;
   mesh.traverse(object => { object.layers.mask = mask; });
-  scene.add(mesh);
+  parent.add(mesh);
   return () => {
-    scene.remove(mesh);
+    mesh.removeFromParent();
     source.geometry = geometry;
     source.layers.mask = mask;
   };

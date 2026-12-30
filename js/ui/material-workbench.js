@@ -1,5 +1,6 @@
 // Public standalone material editor. The opened GLB is never overwritten; download is
 // a copy with material records patched into the original binary container.
+import { groundClippingGroup } from "../view/ground-level.js";
 import * as THREE from "three";
 import { State } from "../core/state.js";
 import { renderer, scene, sun } from "../core/scene.js";
@@ -251,10 +252,10 @@ export function renderWorkbenchSurfaces() {
   try {
     for (const preview of grassPreviews.values()) for (const entry of preview.meshes) {
       if (entry.source === waterPreview?.source) continue;
-      const unmount = mountSurfacePreview(entry, scene, State.camera);
+      const unmount = mountSurfacePreview(entry, scene, State.camera, groundClippingGroup);
       if (unmount) unmountGrass.push(unmount);
     }
-    if (waterPreview && renderWaterPreview(waterPreview, renderer, scene, State.camera))
+    if (waterPreview && renderWaterPreview(waterPreview, renderer, scene, State.camera, groundClippingGroup))
       return true;
     if (!unmountGrass.length) return false;
     renderer.render(scene, State.camera);
@@ -507,7 +508,8 @@ function onCanvasClick(event) {
     {
       model: State.model,
       sectionEnabled: State.sectionEnabled,
-      sectionPlane: State.sectionPlane
+      sectionPlane: State.sectionPlane,
+      groundLevel: State.groundLevel
     }
   );
   if (hit) select(hit.object, { face: hit.faceIndex });

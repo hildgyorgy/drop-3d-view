@@ -7,6 +7,7 @@ import { State } from "../core/state.js";
 import { scene, renderer, hemi, sun, getWebGpuPreviewEnvironment, syncWebGpuEnvironmentToSun } from "../core/scene.js";
 import { photo1Button, perspectiveButton, axonButton, orthoButton,
   cameraFov, showAllButton, sunAngle, sunHeight, transparency } from "../core/dom.js";
+import { updateGroundLevelAvailability } from "./ground-level.js";
 import { getSunDirectionFromControls } from "./ground-sun.js";
 import { setStatus } from "../ui/status.js";
 import { getRenderJob } from "../core/render-job.js";
@@ -121,6 +122,7 @@ function lockCamera(locked) {
     document.querySelector('[data-navigation-mode="orbit"]')?.click();
   }
   State.pathTracerActive = locked;
+  updateGroundLevelAvailability();
   State.controls.enabled = !locked && State.navigationMode !== "fly";
   for (const button of cameraButtons()) {
     if (locked) {
@@ -182,7 +184,7 @@ function restorePreview() {
 }
 
 async function activate() {
-  if (State.pathTracerActive || !State.model || State.sectionEnabled) return;
+  if (State.pathTracerActive || !State.model || State.sectionEnabled || State.groundLevel !== 0) return;
   window.dispatchEvent(new Event("dropview:sun-study-stop"));
   if (State.currentMode !== "original") document.querySelector('[data-mode="original"]')?.click();
   preparing = true;
@@ -305,11 +307,13 @@ export function updatePhoto1Lights() {
 }
 export function updatePhoto1Availability() {
   if (!photo1Button) return;
-  photo1Button.disabled = !State.model || State.sectionEnabled || !navigator.gpu;
-  photo1Button.title = State.sectionEnabled
-    ? "Turn off SECTION before using PATH TRACER"
-    : "Progressive WebGPU path tracing";
+  photo1Button.disabled = !State.model || State.sectionEnabled || State.groundLevel !== 0 || !navigator.gpu;
+  if (State.sectionEnabled) photo1Button.title = "Turn off SECTION before using PATH TRACER";
+  else if (State.groundLevel !== 0) photo1Button.title = "Reset GROUND LEVEL before using PATH TRACER";
+  else photo1Button.title = "Progressive WebGPU path tracing";
 }
+window.addEventListener("dropview:ground-level-changed", updatePhoto1Availability);
+
 export function resizePhoto1() { if (!preparing) tracer?.updateCamera(); }
 export function getPhoto1Stats() {
   return State.pathTracerActive ? { preparing, compiling: tracer?.compiling ?? false, paused, samples } : null;

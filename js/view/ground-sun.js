@@ -49,7 +49,7 @@ export function createGround() {
 
   State.ground.rotation.x = -Math.PI / 2;
 
-  State.ground.position.set(State.modelCenter.x, 0.001, State.modelCenter.z);
+  State.ground.position.set(State.modelCenter.x, 0, State.modelCenter.z);
 
   State.ground.receiveShadow = true;
 

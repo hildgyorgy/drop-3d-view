@@ -101,6 +101,12 @@ The native kernel comparison was short and used one model. Keep Safari's megaker
 
 A `.dvrender` export captures a fresh scene for the companion renderer.
 
+## Ground level
+
+Open **CONTROLS → GROUND LEVEL** to raise or lower the raster shadow catcher from the normalized model base. The signed value is in metres using the GLB scale. The slider range adapts to model height. A positive offset cuts away geometry below the raised level, including edges, workbench surface previews and shadow casters. This is a planar cut with open cross sections. The section tool can be used at the same time. The Sun Study dome base follows the adjusted level.
+
+**RESET** restores 0.00 m. Opening another model or render package also resets the setting. GLB and render package exports keep the full model, and the render package thumbnail uses the default ground. The in-app path tracer requires a reset before starting because its scene builder does not apply the raster clipping plane.
+
 ## Sun study
 
 Open **i → Experimental features → SUN STUDY** after loading a model. The diagram and shadows support interactive visual studies in the raster viewer. Opening the panel switches to HIDDEN and frames the dome with a short eased camera move. The dome shares the model camera in perspective, axonometric and orthographic views. Its black base circle is centered on the model bounds and has twice the diameter of the circle enclosing the projected model. Instanced or deformed content uses the enclosing bounds. The light-gray grid uses 1.5 CSS pixel strokes and marks altitudes every 15° through 75°. The red cardinal letters lie beyond the outer azimuth circle and point inward. Drag the base ring to rotate the compass, sun paths and light together. Drag the yellow marker along the selected black daytime path or click one of its whole-hour dots to update the time slider and raster shadows. Hover a whole-hour dot to see its local time. Playback evaluates the sun at fractional minutes on each render frame. Direct sun turns off below the geometric horizon. Existing scene geometry, materials and shadow settings determine the shadow image.

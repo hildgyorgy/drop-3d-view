@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { State } from "../core/state.js";
-import { scene } from "../core/scene.js";
+import { groundClippingGroup } from "../view/ground-level.js";
 import { sectionDebug, sectionDebugStats, sectionFill } from "../core/dom.js";
 import { buildPlanarLoops } from "./planar-graph.js";
 import { collectSectionSegments } from "./section-segments.js";
@@ -28,7 +28,7 @@ export function disposeSectionCap() {
   sectionDebugStats.textContent = "";
   if (!State.sectionCapGroup) return;
 
-  scene.remove(State.sectionCapGroup);
+  State.sectionCapGroup.removeFromParent();
   disposeSectionGroup(State.sectionCapGroup);
   State.sectionCapGroup = null;
 }
@@ -126,5 +126,5 @@ export function rebuildSectionCap() {
     ].join("\n");
   }
 
-  scene.add(State.sectionCapGroup);
+  groundClippingGroup.add(State.sectionCapGroup);
 }

@@ -24,7 +24,8 @@ Use a browser and device with **WebGPU** support. Large models need appropriate 
 - **ORIGINAL / WHITE / HIDDEN / WIRE / B&W** select display style.
 - **PERSP / AXON / ORTHO** select perspective, orbitable parallel view, or TOP/FRONT/LEFT/RIGHT/BACK presets. Orthographic centering preserves direction.
 - **ORBIT / FLY**: fly with WASD/arrows, E/Q for height and Shift for speed; drag-look is available when pointer lock is unavailable.
-- **CONTROLS** contains sun, shadow, glass and camera settings; WIRE disables incompatible lighting controls.
+- **CONTROLS** contains sun, shadow, glass and camera settings. WIRE disables incompatible lighting controls.
+- **CONTROLS → GROUND LEVEL** moves the shadow plane and clips the model below it. The signed value shows the offset in metres. **RESET** restores the original level. See the [Ground Level guide](docs/RENDERING.md#ground-level).
 - **GROUPS** changes exported top-level visibility. **SECTION** inspects interiors with an axis-aligned cut.
 - **PATH TRACER** refines ORIGINAL progressively. Compose first: camera navigation is locked while it runs. Accumulated samples stay in the browser viewer.
 - **i → TAPE MEASURE** provides one experimental 3D distance segment. Drag its endpoints onto visible model surfaces; metre accuracy depends on model scale. It has no snapping or export/persistent history.

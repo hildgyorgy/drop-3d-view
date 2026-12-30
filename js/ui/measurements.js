@@ -43,7 +43,8 @@ function hitOptions() {
   return {
     model: State.model,
     sectionEnabled: State.sectionEnabled,
-    sectionPlane: State.sectionPlane
+    sectionPlane: State.sectionPlane,
+    groundLevel: State.groundLevel
   };
 }
 

@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { State } from "../core/state.js";
-import { scene } from "../core/scene.js";
+import { groundClippingGroup } from "./ground-level.js";
 import { forEachMesh } from "../core/model-utils.js";
 import { edgeMaterial } from "../model/materials.js";
 
@@ -16,7 +16,7 @@ import { edgeMaterial } from "../model/materials.js";
 ====================================================== */
 
 export function buildEdges() {
-  if (State.edgeGroup) scene.remove(State.edgeGroup);
+  if (State.edgeGroup) State.edgeGroup.removeFromParent();
 
   State.edgeGroup = new THREE.Group();
 
@@ -42,7 +42,7 @@ export function buildEdges() {
     State.edgeGroup.add(line);
   });
 
-  scene.add(State.edgeGroup);
+  groundClippingGroup.add(State.edgeGroup);
 
   State.edgeGroup.visible = false;
 }

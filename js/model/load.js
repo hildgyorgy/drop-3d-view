@@ -53,6 +53,7 @@ import { setEnvironmentSource } from "../core/environment-source.js";
 import { applyMaterialVariant } from "./material-variants.js";
 import { disposeDetachedModel, disposeModelResources } from "./model-resource-disposal.js";
 import { buildEdges } from "../view/edges.js";
+import { configureGroundLevel, groundClippingGroup } from "../view/ground-level.js";
 import { createGround, configureSun, applyImportedSun } from "../view/ground-sun.js";
 import { configureWindowLights, clearWindowLights } from "../view/window-lights.js";
 import { inspectModel } from "../ui/inspector.js";
@@ -295,7 +296,7 @@ export function prepareModel(object, file, gltf = null, metadata = {}) {
     State.originalMaterials.set(node.uuid, node.material);
   });
 
-  scene.add(State.model);
+  groundClippingGroup.add(State.model);
 
   buildGroupFilter(State.model);
 
@@ -306,6 +307,7 @@ export function prepareModel(object, file, gltf = null, metadata = {}) {
   buildEdges();
 
   createGround();
+  configureGroundLevel();
 
   inspectModel(file);
 
@@ -441,4 +443,5 @@ export function disposeCurrentModel() {
   State.sectionTopologyReady = false;
 
   State.model = null;
+  configureGroundLevel();
 }

@@ -5,6 +5,7 @@
 ## Implemented and established
 
 - WebGPU viewer: GLB open/drop, common demos, display styles, orbit/fly, perspective/parallel/orthogonal cameras, fit/point-centering, groups and sectioning.
+- **CONTROLS → GROUND LEVEL** moves the raster shadow plane and clips model geometry below it. The offset is measured in metres and resets on model load. See [ground level](RENDERING.md#ground-level).
 - Public views always use **TRANSMITTED GLASS SHADOWS** and **LAYERED GLASS** in raster ORIGINAL and **ARCH GLASS** for exporter-marked clear glazing in the WebGPU path tracer. All three switches are debug-only and start off there. See [glass rendering](RENDERING.md).
 - Standalone Workbench: applied material edits, clean glass conversion, source textures, dense editable map categories, DX normal conversion, separate/ARM AO, undo/reset and patched-copy GLB export. Demos are editable but cannot be saved; explicit owner policy can disable editing.
 - `.dvrender` flattened v1 export/open: current GLB, view/frame, targets, optional embedded HDRI and thumbnail. No old render station or sample accumulation transfer.
@@ -45,6 +46,7 @@
 
 | Date / scope | Evidence and limit |
 | --- | --- |
+| **2026-12-30, GROUND LEVEL** | Public build, 166 logic checks and 14 WebKit smoke checks with a real adapter. The ground check covers layered glass, HIDDEN edges, a simultaneous SECTION and reset on model load. Perspective captures on Demo 2 show the shadow moving at −1 m and the terrain base disappearing at +2 m. |
 | **2026-12-30, completed SUN STUDY** | Public build, 166 logic checks and 13 WebKit smoke checks with a real adapter. The Sun Study check covers the site lookup with a fixed response, north dragging, hour jumps, shadow updates, guide visibility and BLACK BACK. Native Safari and touch dragging remain unverified. |
 | **2026-12-30, live GeoNames search** | The configured Web Services account returned Adyliget in the local WebKit viewer over HTTPS. Selecting it filled the coordinates and the Europe/Budapest zone. June 21 used UTC+2 and December 21 used UTC+1. |
 | **2026-12-25, 3D solar dome and place search** | Local production build, 164 logic checks and 13 WebKit smoke checks with a real adapter. The demo showed the dome in perspective and top view. Dragging the base moved the red north arrow and numeric bearing. Searching for Pécs without accents populated the coordinates and switched between UTC+2 and UTC+1 on the seasonal dates. Native Safari and touch dragging remain unverified. |

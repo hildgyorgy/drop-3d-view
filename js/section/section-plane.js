@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { ClippingGroup } from "three/webgpu";
 import { State } from "../core/state.js";
-import { scene } from "../core/scene.js";
+import { groundClippingGroup } from "../view/ground-level.js";
 import {
   sectionButton,
   sectionSlider,
@@ -24,7 +24,7 @@ import { deactivatePhoto1, updatePhoto1Availability } from "../view/photo1.js";
 
 const clippingGroup = new ClippingGroup();
 clippingGroup.clipShadows = true;
-scene.add(clippingGroup);
+groundClippingGroup.add(clippingGroup);
 
 /* ======================================================
    SECTION
@@ -165,7 +165,7 @@ export function applyClipping() {
   for (const object of [State.model, State.edgeGroup]) {
     if (!object) continue;
     if (State.sectionEnabled && object.parent !== clippingGroup) clippingGroup.attach(object);
-    else if (!State.sectionEnabled && object.parent === clippingGroup) scene.attach(object);
+    else if (!State.sectionEnabled && object.parent === clippingGroup) groundClippingGroup.attach(object);
   }
 
   scheduleSectionCapRebuild();

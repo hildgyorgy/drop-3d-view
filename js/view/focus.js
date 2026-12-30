@@ -32,7 +32,8 @@ function onDoubleClick(event) {
   const hit = firstVisibleRaycastHit(raycaster.intersectObject(State.model, true), {
     model: State.model,
     sectionEnabled: State.sectionEnabled,
-    sectionPlane: State.sectionPlane
+    sectionPlane: State.sectionPlane,
+    groundLevel: State.groundLevel
   });
 
   if (hit) {
